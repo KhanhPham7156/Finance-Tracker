@@ -1,0 +1,9 @@
+spring:
+  profiles:
+    active: local
+
+  application:
+    name: FinanceManager
+
+server:
+  port: 8080
