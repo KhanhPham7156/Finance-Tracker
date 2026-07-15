@@ -33,3 +33,9 @@ build/
 
 ### yaml ###
 application-local.yaml
+
+### agents ###
+.agents/
+AGENTS.md
+docs/
+production_artifacts/
