@@ -1,6 +1,5 @@
-package com.khanhpham.financetracker.entity;
+package com.khanhpham.financetracker.model;
 
-import com.khanhpham.financetracker.entity.enums.BudgetPeriod;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import lombok.AllArgsConstructor;
@@ -13,12 +12,12 @@ import java.time.LocalDate;
 import java.math.BigDecimal;
 
 @Entity
-@Table(name = "budgets")
+@Table(name = "transactions")
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class Budgets {
+public class Transactions {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -28,32 +27,35 @@ public class Budgets {
     private Users user;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "category_id")
+    @JoinColumn(name = "account_id", nullable = false)
+    private Accounts account;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "category_id", nullable = false)
     private Categories category;
 
-    @Column(nullable = false, length = 100)
-    private String name;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "receipt_id")
+    private Receipts receipt;
 
-    @Column(name = "limit_amount", nullable = false, precision = 18, scale = 2)
-    private BigDecimal limitAmount;
+    @Column(nullable = false, precision = 18, scale = 2)
+    private BigDecimal amount;
 
     @Column(name = "currency_code", nullable = false, length = 3)
     @Builder.Default
     private String currencyCode = "VND";
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 10)
-    private BudgetPeriod period;
+    @Column(length = 255)
+    private String merchant;
 
-    @Column(name = "start_date", nullable = false)
-    private LocalDate startDate;
+    @Column(length = 255)
+    private String location;
 
-    @Column(name = "end_date", nullable = false)
-    private LocalDate endDate;
+    @Column(columnDefinition = "TEXT")
+    private String description;
 
-    @Column(name = "is_active", nullable = false)
-    @Builder.Default
-    private Boolean isActive = true;
+    @Column(name = "transaction_date", nullable = false)
+    private LocalDate transactionDate;
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)

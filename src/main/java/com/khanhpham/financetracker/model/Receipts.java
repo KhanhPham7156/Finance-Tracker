@@ -1,6 +1,5 @@
-package com.khanhpham.financetracker.entity;
+package com.khanhpham.financetracker.model;
 
-import com.khanhpham.financetracker.entity.enums.OCRStatus;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import lombok.AllArgsConstructor;
@@ -8,6 +7,9 @@ import lombok.Builder;
 import jakarta.persistence.*;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
+
+import com.khanhpham.financetracker.model.enums.OCRStatus;
+
 import java.time.LocalDateTime;
 import java.time.LocalDate;
 import java.math.BigDecimal;

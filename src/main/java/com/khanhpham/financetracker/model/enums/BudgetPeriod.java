@@ -1,4 +1,4 @@
-package com.khanhpham.financetracker.entity.enums;
+package com.khanhpham.financetracker.model.enums;
 
 public enum BudgetPeriod {
     DAILY,

@@ -1,0 +1,16 @@
+package com.khanhpham.financetracker.repository;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import com.khanhpham.financetracker.model.RefreshTokens;
+import java.util.List;
+import java.util.Optional;
+
+public interface RefreshTokensRepository extends JpaRepository<RefreshTokens, Long> {
+    Optional<RefreshTokens> findByToken(String token);
+
+    Optional<RefreshTokens> findByTokenAndIsRevokedFalse(String token);
+
+    List<RefreshTokens> findByUserIdAndIsRevokedFalse(Long userId);
+
+    void deleteByUserId(Long userId);
+}

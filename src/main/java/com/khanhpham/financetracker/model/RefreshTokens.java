@@ -1,4 +1,4 @@
-package com.khanhpham.financetracker.entity;
+package com.khanhpham.financetracker.model;
 
 import lombok.Data;
 import lombok.NoArgsConstructor;

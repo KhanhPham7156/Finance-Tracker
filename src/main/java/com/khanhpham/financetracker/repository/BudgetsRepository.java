@@ -1,0 +1,22 @@
+package com.khanhpham.financetracker.repository;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import com.khanhpham.financetracker.model.Budgets;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+
+public interface BudgetsRepository extends JpaRepository<Budgets, Long>, JpaSpecificationExecutor<Budgets> {
+    List<Budgets> findByUserIdAndDeletedAtIsNull(Long userId);
+
+    @Query("SELECT b FROM Budgets b WHERE b.user.id = :userId AND b.isActive = true AND b.deletedAt IS NULL")
+    List<Budgets> findActiveBudgetsByUserId(@Param("userId") Long userId);
+
+    Optional<Budgets> findByIdAndUserIdAndDeletedAtIsNull(Long id, Long userId);
+
+    @Query("SELECT b FROM Budgets b WHERE b.user.id = :userId AND b.startDate <= :date1 AND b.endDate >= :date2 AND b.deletedAt IS NULL")
+    List<Budgets> findActiveBudgets(@Param("userId") Long userId, @Param("date1") LocalDate date1, @Param("date2") LocalDate date2);
+}

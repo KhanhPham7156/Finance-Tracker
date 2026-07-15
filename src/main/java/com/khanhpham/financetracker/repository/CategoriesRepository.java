@@ -1,0 +1,25 @@
+package com.khanhpham.financetracker.repository;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import org.springframework.stereotype.Repository;
+import com.khanhpham.financetracker.model.Categories;
+import java.util.List;
+import java.util.Optional;
+
+@Repository
+public interface CategoriesRepository extends JpaRepository<Categories, Long>, JpaSpecificationExecutor<Categories> {
+    List<Categories> findByUserIdAndDeletedAtIsNull(Long userId);
+
+    @Query("SELECT c FROM Categories c WHERE c.user.id = :userId AND c.parentCategory IS NULL AND c.deletedAt IS NULL")
+    List<Categories> findRootCategoriesByUserId(@Param("userId") Long userId);
+
+    @Query("SELECT c FROM Categories c WHERE c.parentCategory.id = :parentCategoryId AND c.deletedAt IS NULL")
+    List<Categories> findSubcategories(@Param("parentCategoryId") Long parentCategoryId);
+
+    List<Categories> findByIsDefaultTrueAndDeletedAtIsNull();
+
+    Optional<Categories> findByIdAndUserIdAndDeletedAtIsNull(Long id, Long userId);
+}
