@@ -1,0 +1,183 @@
+package com.khanhpham.financetracker.service.impl;
+
+import com.khanhpham.financetracker.dto.request.LoginRequest;
+import com.khanhpham.financetracker.dto.request.RegisterRequest;
+import com.khanhpham.financetracker.dto.request.TokenRefreshRequest;
+import com.khanhpham.financetracker.dto.response.AuthResponse;
+import com.khanhpham.financetracker.dto.response.UserResponse;
+import com.khanhpham.financetracker.exception.TokenRefreshException;
+import com.khanhpham.financetracker.exception.UserAlreadyExistsException;
+import com.khanhpham.financetracker.model.RefreshTokens;
+import com.khanhpham.financetracker.model.Users;
+import com.khanhpham.financetracker.model.enums.UserRole;
+import com.khanhpham.financetracker.repository.RefreshTokensRepository;
+import com.khanhpham.financetracker.repository.UsersRepository;
+import com.khanhpham.financetracker.security.JwtUtils;
+import com.khanhpham.financetracker.security.UserDetailsImpl;
+import com.khanhpham.financetracker.service.AuthService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
+import java.util.UUID;
+
+@Service
+public class AuthServiceImpl implements AuthService {
+
+    private final UsersRepository usersRepository;
+    private final RefreshTokensRepository refreshTokensRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final AuthenticationManager authenticationManager;
+    private final JwtUtils jwtUtils;
+
+    @Value("${app.jwt.refresh-expiration-ms}")
+    private Long refreshExpirationMs;
+
+    @Autowired
+    public AuthServiceImpl(UsersRepository usersRepository,
+                           RefreshTokensRepository refreshTokensRepository,
+                           PasswordEncoder passwordEncoder,
+                           AuthenticationManager authenticationManager,
+                           JwtUtils jwtUtils) {
+        this.usersRepository = usersRepository;
+        this.refreshTokensRepository = refreshTokensRepository;
+        this.passwordEncoder = passwordEncoder;
+        this.authenticationManager = authenticationManager;
+        this.jwtUtils = jwtUtils;
+    }
+
+    @Override
+    @Transactional
+    public UserResponse register(RegisterRequest request) {
+        if (usersRepository.existsByUsernameAndDeletedAtIsNull(request.getUsername())) {
+            throw new UserAlreadyExistsException("Username already exists");
+        }
+
+        if (usersRepository.existsByEmailAndDeletedAtIsNull(request.getEmail())) {
+            throw new UserAlreadyExistsException("Email already exists");
+        }
+
+        Users user = Users.builder()
+                .username(request.getUsername())
+                .email(request.getEmail())
+                .password(passwordEncoder.encode(request.getPassword()))
+                .fullName(request.getFullName())
+                .role(UserRole.USER)
+                .emailVerified(false)
+                .isActive(true)
+                .build();
+
+        Users savedUser = usersRepository.save(user);
+        return mapToUserResponse(savedUser);
+    }
+
+    @Override
+    @Transactional
+    public AuthResponse login(LoginRequest request, String ipAddress, String userAgent, String deviceName) {
+        Authentication authentication = authenticationManager.authenticate(
+                new UsernamePasswordAuthenticationToken(request.getUsernameOrEmail(), request.getPassword())
+        );
+
+        SecurityContextHolder.getContext().setAuthentication(authentication);
+        UserDetailsImpl userDetails = (UserDetailsImpl) authentication.getPrincipal();
+
+        Users user = usersRepository.findById(userDetails.getId())
+                .orElseThrow(() -> new UsernameNotFoundException("Username not found"));
+
+        user.setLastLoginAt(LocalDateTime.now());
+        usersRepository.save(user);
+
+        String accessToken = jwtUtils.generateJwtToken(authentication);
+
+        String refreshTokenString = UUID.randomUUID().toString();
+        RefreshTokens refreshToken = RefreshTokens.builder()
+                .user(user)
+                .token(refreshTokenString)
+                .ipAddress(ipAddress)
+                .userAgent(userAgent)
+                .deviceName(deviceName)
+                .expiresAt(LocalDateTime.now().plus(refreshExpirationMs, ChronoUnit.MILLIS))
+                .isRevoked(false)
+                .build();
+
+        refreshTokensRepository.save(refreshToken);
+
+        return AuthResponse.builder()
+                .accessToken(accessToken)
+                .refreshToken(refreshTokenString)
+                .user(mapToUserResponse(user))
+                .build();
+    }
+
+    @Override
+    @Transactional
+    public AuthResponse refreshToken(TokenRefreshRequest request, String ipAddress, String userAgent, String deviceName) {
+        String requestRefreshToken = request.getRefreshToken();
+
+        RefreshTokens token = refreshTokensRepository.findByTokenAndIsRevokedFalse(requestRefreshToken)
+                .orElseThrow(() -> new TokenRefreshException(requestRefreshToken, "Refresh token not found or revoked"));
+
+        if (token.getExpiresAt().isBefore(LocalDateTime.now())) {
+            refreshTokensRepository.delete(token);
+            throw new TokenRefreshException(requestRefreshToken, "Refresh token expired. Please login again.");
+        }
+
+        Users user = token.getUser();
+        
+        // Generate new tokens 
+        String accessToken = jwtUtils.generateJwtTokenFromUsername(user.getUsername());
+        String newRefreshTokenString = UUID.randomUUID().toString();
+
+        RefreshTokens newRefreshToken = RefreshTokens.builder()
+                .user(user)
+                .token(newRefreshTokenString)
+                .ipAddress(ipAddress)
+                .userAgent(userAgent)
+                .deviceName(deviceName)
+                .expiresAt(LocalDateTime.now().plus(refreshExpirationMs, ChronoUnit.MILLIS))
+                .isRevoked(false)
+                .build();
+
+        // Delete old token and save new token
+        refreshTokensRepository.delete(token);
+        refreshTokensRepository.save(newRefreshToken);
+
+        return AuthResponse.builder()
+                .accessToken(accessToken)
+                .refreshToken(newRefreshTokenString)
+                .user(mapToUserResponse(user))
+                .build();
+    }
+
+    @Override
+    @Transactional
+    public void logout(String refreshTokenString) {
+        refreshTokensRepository.findByToken(refreshTokenString)
+                .ifPresent(refreshTokensRepository::delete);
+    }
+
+    private UserResponse mapToUserResponse(Users user) {
+        return UserResponse.builder()
+                .id(user.getId())
+                .email(user.getEmail())
+                .username(user.getUsername())
+                .fullName(user.getFullName())
+                .avatarUrl(user.getAvatarUrl())
+                .role(user.getRole().name())
+                .emailVerified(user.getEmailVerified())
+                .isActive(user.getIsActive())
+                .lastLoginAt(user.getLastLoginAt())
+                .createdAt(user.getCreatedAt())
+                .updatedAt(user.getUpdatedAt())
+                .build();
+    }
+}
