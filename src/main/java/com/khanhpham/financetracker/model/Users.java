@@ -29,7 +29,7 @@ public class Users {
     @Column(unique = true, nullable = false, length = 100)
     private String username;
 
-    @Column(name = "password_hash", nullable = false, length = 255)
+    @Column(name = "password", nullable = false, length = 255)
     private String password;
 
     @Column(name = "full_name", length = 255)
