@@ -15,7 +15,11 @@ public class UserResponse {
     private String email;
     private String username;
     private String fullName;
+    private String phoneNumber;
     private String avatarUrl;
+    private String defaultCurrency;
+    private String language;
+    private String timezone;
     private String role;
     private Boolean emailVerified;
     private Boolean isActive;

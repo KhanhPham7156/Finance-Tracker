@@ -20,4 +20,16 @@ public class RegisterRequest {
     private String password;
 
     private String fullName;
+
+    @Size(max = 20, message = "Phone number must not exceed 20 characters")
+    private String phoneNumber;
+
+    @Size(max = 10, message = "Currency code must not exceed 10 characters")
+    private String defaultCurrency;
+
+    @Size(max = 10, message = "Language code must not exceed 10 characters")
+    private String language;
+
+    @Size(max = 50, message = "Timezone must not exceed 50 characters")
+    private String timezone;
 }

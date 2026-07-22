@@ -13,4 +13,6 @@ public interface UsersRepository extends JpaRepository<Users, Long>, JpaSpecific
     boolean existsByUsernameAndDeletedAtIsNull(String username);
 
     boolean existsByEmailAndDeletedAtIsNull(String email);
+
+    
 }

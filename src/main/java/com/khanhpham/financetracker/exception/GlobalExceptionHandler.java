@@ -53,7 +53,7 @@ public class GlobalExceptionHandler {
                 .timestamp(LocalDateTime.now())
                 .status(HttpStatus.UNAUTHORIZED.value())
                 .error(HttpStatus.UNAUTHORIZED.getReasonPhrase())
-                .message("Tên đăng nhập hoặc mật khẩu không chính xác")
+                .message("Username or password is not correct")
                 .path(request.getDescription(false).replace("uri=", ""))
                 .build();
         return new ResponseEntity<>(apiException, HttpStatus.UNAUTHORIZED);
@@ -79,7 +79,7 @@ public class GlobalExceptionHandler {
                 .timestamp(LocalDateTime.now())
                 .status(HttpStatus.FORBIDDEN.value())
                 .error(HttpStatus.FORBIDDEN.getReasonPhrase())
-                .message("Bạn không có quyền truy cập tài nguyên này")
+                .message("You do not have permission to access this resource")
                 .path(request.getDescription(false).replace("uri=", ""))
                 .build();
         return new ResponseEntity<>(apiException, HttpStatus.FORBIDDEN);
@@ -99,9 +99,22 @@ public class GlobalExceptionHandler {
                 .timestamp(LocalDateTime.now())
                 .status(HttpStatus.BAD_REQUEST.value())
                 .error(HttpStatus.BAD_REQUEST.getReasonPhrase())
-                .message("Dữ liệu yêu cầu không hợp lệ")
+                .message("Invalid request data")
                 .path(request.getDescription(false).replace("uri=", ""))
                 .details(details)
+                .build();
+        return new ResponseEntity<>(apiException, HttpStatus.BAD_REQUEST);
+    }
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<ApiException> handleIllegalArgumentException(IllegalArgumentException ex, WebRequest request) {
+        log.warn("Invalid request argument: {}", ex.getMessage());
+        ApiException apiException = ApiException.builder()
+                .timestamp(LocalDateTime.now())
+                .status(HttpStatus.BAD_REQUEST.value())
+                .error(HttpStatus.BAD_REQUEST.getReasonPhrase())
+                .message(ex.getMessage())
+                .path(request.getDescription(false).replace("uri=", ""))
                 .build();
         return new ResponseEntity<>(apiException, HttpStatus.BAD_REQUEST);
     }
@@ -113,7 +126,7 @@ public class GlobalExceptionHandler {
                 .timestamp(LocalDateTime.now())
                 .status(HttpStatus.INTERNAL_SERVER_ERROR.value())
                 .error(HttpStatus.INTERNAL_SERVER_ERROR.getReasonPhrase())
-                .message("Đã xảy ra lỗi hệ thống, vui lòng thử lại sau")
+                .message("System error, please try again later")
                 .path(request.getDescription(false).replace("uri=", ""))
                 .build();
         return new ResponseEntity<>(apiException, HttpStatus.INTERNAL_SERVER_ERROR);
