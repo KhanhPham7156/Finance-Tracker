@@ -7,6 +7,7 @@ import com.khanhpham.financetracker.dto.response.AuthResponse;
 import com.khanhpham.financetracker.dto.response.UserResponse;
 import com.khanhpham.financetracker.exception.TokenRefreshException;
 import com.khanhpham.financetracker.exception.UserAlreadyExistsException;
+import com.khanhpham.financetracker.exception.UserDisabledException;
 import com.khanhpham.financetracker.model.RefreshTokens;
 import com.khanhpham.financetracker.model.Users;
 import com.khanhpham.financetracker.model.enums.UserRole;
@@ -15,9 +16,11 @@ import com.khanhpham.financetracker.repository.UsersRepository;
 import com.khanhpham.financetracker.security.JwtUtils;
 import com.khanhpham.financetracker.security.UserDetailsImpl;
 import com.khanhpham.financetracker.service.AuthService;
+import com.khanhpham.financetracker.util.UserMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -81,21 +84,25 @@ public class AuthServiceImpl implements AuthService {
                 .build();
 
         Users savedUser = usersRepository.save(user);
-        return mapToUserResponse(savedUser);
+        return UserMapper.mapToUserResponse(savedUser);
     }
 
     @Override
     @Transactional
     public AuthResponse login(LoginRequest request, String ipAddress, String userAgent, String deviceName) {
+        Users user = usersRepository.findByUsernameAndDeletedAtIsNull(request.getUsernameOrEmail())
+                .or(() -> usersRepository.findByEmailAndDeletedAtIsNull(request.getUsernameOrEmail()))
+                .orElseThrow(() -> new BadCredentialsException("Username or password is not correct"));
+
+        if (!Boolean.TRUE.equals(user.getIsActive())) {
+            throw new UserDisabledException("Your account is disabled. Please contact admin for more information.");
+        }
+
         Authentication authentication = authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(request.getUsernameOrEmail(), request.getPassword())
         );
 
         SecurityContextHolder.getContext().setAuthentication(authentication);
-        UserDetailsImpl userDetails = (UserDetailsImpl) authentication.getPrincipal();
-
-        Users user = usersRepository.findById(userDetails.getId())
-                .orElseThrow(() -> new UsernameNotFoundException("Username not found"));
 
         user.setLastLoginAt(LocalDateTime.now());
         usersRepository.save(user);
@@ -118,7 +125,7 @@ public class AuthServiceImpl implements AuthService {
         return AuthResponse.builder()
                 .accessToken(accessToken)
                 .refreshToken(refreshTokenString)
-                .user(mapToUserResponse(user))
+                .user(UserMapper.mapToUserResponse(user))
                 .build();
     }
 
@@ -136,6 +143,10 @@ public class AuthServiceImpl implements AuthService {
         }
 
         Users user = token.getUser();
+        if (!Boolean.TRUE.equals(user.getIsActive()) || user.getDeletedAt() != null) {
+            refreshTokensRepository.delete(token);
+            throw new UserDisabledException("Your account is disabled. Please contact admin for more information.");
+        }
         
         // Generate new tokens 
         String accessToken = jwtUtils.generateJwtTokenFromUsername(user.getUsername());
@@ -158,34 +169,18 @@ public class AuthServiceImpl implements AuthService {
         return AuthResponse.builder()
                 .accessToken(accessToken)
                 .refreshToken(newRefreshTokenString)
-                .user(mapToUserResponse(user))
+                .user(UserMapper.mapToUserResponse(user))
                 .build();
     }
 
     @Override
     @Transactional
     public void logout(String refreshTokenString) {
-        refreshTokensRepository.findByToken(refreshTokenString)
-                .ifPresent(refreshTokensRepository::delete);
+            refreshTokensRepository.findByToken(refreshTokenString)
+                            .ifPresent(refreshTokensRepository::delete);
     }
-
-    private UserResponse mapToUserResponse(Users user) {
-        return UserResponse.builder()
-                .id(user.getId())
-                .email(user.getEmail())
-                .username(user.getUsername())
-                .fullName(user.getFullName())
-                .phoneNumber(user.getPhoneNumber())
-                .avatarUrl(user.getAvatarUrl())
-                .defaultCurrency(user.getDefaultCurrency())
-                .language(user.getLanguage())
-                .timezone(user.getTimezone())
-                .role(user.getRole().name())
-                .emailVerified(user.getEmailVerified())
-                .isActive(user.getIsActive())
-                .lastLoginAt(user.getLastLoginAt())
-                .createdAt(user.getCreatedAt())
-                .updatedAt(user.getUpdatedAt())
-                .build();
+    
+    private boolean isActive(Users user) {
+            return user.getIsActive();
     }
 }

@@ -6,6 +6,7 @@ import com.khanhpham.financetracker.dto.response.UserResponse;
 import com.khanhpham.financetracker.model.Users;
 import com.khanhpham.financetracker.repository.UsersRepository;
 import com.khanhpham.financetracker.service.UserService;
+import com.khanhpham.financetracker.util.UserMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -30,7 +31,7 @@ public class UserServiceImpl implements UserService {
     public UserResponse getCurrentUser(String username) {
         Users user = usersRepository.findByUsernameAndDeletedAtIsNull(username)
                 .orElseThrow(() -> new UsernameNotFoundException("User not found with username: " + username));
-        return mapToUserResponse(user);
+        return UserMapper.mapToUserResponse(user);
     }
 
     @Override
@@ -57,7 +58,7 @@ public class UserServiceImpl implements UserService {
             user.setTimezone(userUpdateRequest.getTimezone());
         }
         user = usersRepository.save(user);
-        return mapToUserResponse(user);
+        return UserMapper.mapToUserResponse(user);
     }
 
     @Override
@@ -77,27 +78,6 @@ public class UserServiceImpl implements UserService {
         user.setPassword(passwordEncoder.encode(changePasswordRequest.getNewPassword()));
         user = usersRepository.save(user);
 
-        return mapToUserResponse(user);
-    }
-
-    // Helper method to map User entity to UserResponse DTO
-    private UserResponse mapToUserResponse(Users user) {
-        return UserResponse.builder()
-                .id(user.getId())
-                .email(user.getEmail())
-                .username(user.getUsername())
-                .fullName(user.getFullName())
-                .phoneNumber(user.getPhoneNumber())
-                .avatarUrl(user.getAvatarUrl())
-                .defaultCurrency(user.getDefaultCurrency())
-                .language(user.getLanguage())
-                .timezone(user.getTimezone())
-                .role(user.getRole().name())
-                .emailVerified(user.getEmailVerified())
-                .isActive(user.getIsActive())
-                .lastLoginAt(user.getLastLoginAt())
-                .createdAt(user.getCreatedAt())
-                .updatedAt(user.getUpdatedAt())
-                .build();
+        return UserMapper.mapToUserResponse(user);
     }
 }

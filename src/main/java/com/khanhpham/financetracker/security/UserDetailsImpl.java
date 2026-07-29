@@ -25,6 +25,8 @@ public class UserDetailsImpl implements UserDetails {
     @JsonIgnore
     private String password;
 
+    private boolean isActive;
+
     private Collection<? extends GrantedAuthority> authorities;
 
     public static UserDetailsImpl build(Users user) {
@@ -37,6 +39,7 @@ public class UserDetailsImpl implements UserDetails {
                 user.getUsername(),
                 user.getEmail(),
                 user.getPassword(),
+                Boolean.TRUE.equals(user.getIsActive()),
                 authorities
         );
     }
@@ -73,7 +76,7 @@ public class UserDetailsImpl implements UserDetails {
 
     @Override
     public boolean isEnabled() {
-        return true;
+        return isActive;
     }
 
     @Override

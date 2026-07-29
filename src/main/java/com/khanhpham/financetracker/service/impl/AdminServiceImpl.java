@@ -1,0 +1,75 @@
+package com.khanhpham.financetracker.service.impl;
+
+import com.khanhpham.financetracker.dto.response.UserResponse;
+import com.khanhpham.financetracker.model.Users;
+import com.khanhpham.financetracker.repository.RefreshTokensRepository;
+import com.khanhpham.financetracker.repository.UsersRepository;
+import com.khanhpham.financetracker.service.AdminService;
+import com.khanhpham.financetracker.util.UserMapper;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.stream.Collectors;
+
+@Service
+public class AdminServiceImpl implements AdminService {
+
+    @Autowired
+    private UsersRepository usersRepository;
+
+    @Autowired
+    private RefreshTokensRepository refreshTokensRepository;
+    
+    @Override
+    @Transactional(readOnly = true)
+    public List<UserResponse> getAllUsers() {
+        List<Users> users = usersRepository.findByDeletedAtIsNull();
+        return users.stream().map(UserMapper::mapToUserResponse).collect(Collectors.toList());
+    }
+
+    @Override
+    @Transactional
+    public void disableUser(long id) {
+        Users user = usersRepository.findByIdAndDeletedAtIsNull(id)
+                .orElseThrow(() -> new UsernameNotFoundException("User not found with id: " + id));
+        user.setIsActive(false);
+        usersRepository.save(user);
+        refreshTokensRepository.deleteByUserId(id);
+    }
+
+    @Override
+    @Transactional
+    public void enableUser(long id) {
+        Users user = usersRepository.findByIdAndDeletedAtIsNull(id)
+                .orElseThrow(() -> new UsernameNotFoundException("User not found with id: " + id));
+        user.setIsActive(true);
+        usersRepository.save(user);
+    }
+
+    @Override
+    @Transactional
+    public void deleteUser(long id) {
+        Users user = usersRepository.findByIdAndDeletedAtIsNull(id)
+                .orElseThrow(() -> new UsernameNotFoundException("User not found with id: " + id));
+
+        user.setDeletedAt(LocalDateTime.now());
+        user.setIsActive(false);
+        usersRepository.save(user);
+        refreshTokensRepository.deleteByUserId(id);
+    }
+
+    @Override
+    @Transactional
+    public void restoreUser(long id) {
+        Users user = usersRepository.findById(id)
+                .orElseThrow(() -> new UsernameNotFoundException("User not found with id: " + id));
+
+        user.setDeletedAt(null);
+        user.setIsActive(true);
+        usersRepository.save(user);
+    }
+}
