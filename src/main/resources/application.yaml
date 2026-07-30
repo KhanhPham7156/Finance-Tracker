@@ -23,3 +23,20 @@ app:
     secret: ${JWT_SECRET}
     expiration-ms: ${JWT_EXPIRATION:900000} 
     refresh-expiration-ms: 604800000 
+  rate-limiting:
+    enabled: true
+    login:
+      capacity: 5
+      duration-seconds: 60
+    register:
+      capacity: 3
+      duration-seconds: 60
+    auth:
+      capacity: 10
+      duration-seconds: 60
+    api:
+      capacity: 60
+      duration-seconds: 60
+    admin:
+      capacity: 20
+      duration-seconds: 60

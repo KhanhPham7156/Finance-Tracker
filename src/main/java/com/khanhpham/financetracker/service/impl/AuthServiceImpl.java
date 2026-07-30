@@ -14,7 +14,6 @@ import com.khanhpham.financetracker.model.enums.UserRole;
 import com.khanhpham.financetracker.repository.RefreshTokensRepository;
 import com.khanhpham.financetracker.repository.UsersRepository;
 import com.khanhpham.financetracker.security.JwtUtils;
-import com.khanhpham.financetracker.security.UserDetailsImpl;
 import com.khanhpham.financetracker.service.AuthService;
 import com.khanhpham.financetracker.util.UserMapper;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,7 +23,6 @@ import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -178,9 +176,5 @@ public class AuthServiceImpl implements AuthService {
     public void logout(String refreshTokenString) {
             refreshTokensRepository.findByToken(refreshTokenString)
                             .ifPresent(refreshTokensRepository::delete);
-    }
-    
-    private boolean isActive(Users user) {
-            return user.getIsActive();
     }
 }
