@@ -38,174 +38,168 @@ import java.util.stream.Collectors;
 @Service
 public class AuthServiceImpl implements AuthService {
 
-        private final UsersRepository usersRepository;
-        private final RefreshTokensRepository refreshTokensRepository;
-        private final PasswordEncoder passwordEncoder;
-        private final AuthenticationManager authenticationManager;
-        private final JwtUtils jwtUtils;
+    private final UsersRepository usersRepository;
+    private final RefreshTokensRepository refreshTokensRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final AuthenticationManager authenticationManager;
+    private final JwtUtils jwtUtils;
 
-        @Value("${app.jwt.refresh-expiration-ms}")
-        private Long refreshExpirationMs;
+    @Value("${app.jwt.refresh-expiration-ms}")
+    private Long refreshExpirationMs;
 
-        @Autowired
-        public AuthServiceImpl(UsersRepository usersRepository,
-                        RefreshTokensRepository refreshTokensRepository,
-                        PasswordEncoder passwordEncoder,
-                        AuthenticationManager authenticationManager,
-                        JwtUtils jwtUtils) {
-                this.usersRepository = usersRepository;
-                this.refreshTokensRepository = refreshTokensRepository;
-                this.passwordEncoder = passwordEncoder;
-                this.authenticationManager = authenticationManager;
-                this.jwtUtils = jwtUtils;
+    @Autowired
+    public AuthServiceImpl(UsersRepository usersRepository,
+                           RefreshTokensRepository refreshTokensRepository,
+                           PasswordEncoder passwordEncoder,
+                           AuthenticationManager authenticationManager,
+                           JwtUtils jwtUtils) {
+        this.usersRepository = usersRepository;
+        this.refreshTokensRepository = refreshTokensRepository;
+        this.passwordEncoder = passwordEncoder;
+        this.authenticationManager = authenticationManager;
+        this.jwtUtils = jwtUtils;
+    }
+
+    @Override
+    @Transactional
+    public UserResponse register(RegisterRequest request) {
+        if (usersRepository.existsByUsernameAndDeletedAtIsNull(request.getUsername())) {
+            throw new UserAlreadyExistsException("Username already exists");
         }
 
-        @Override
-        @Transactional
-        public UserResponse register(RegisterRequest request) {
-                if (usersRepository.existsByUsernameAndDeletedAtIsNull(request.getUsername())) {
-                        throw new UserAlreadyExistsException("Username already exists");
-                }
-
-                if (usersRepository.existsByEmailAndDeletedAtIsNull(request.getEmail())) {
-                        throw new UserAlreadyExistsException("Email already exists");
-                }
-
-                Users user = Users.builder()
-                                .username(request.getUsername())
-                                .email(request.getEmail())
-                                .password(passwordEncoder.encode(request.getPassword()))
-                                .fullName(request.getFullName())
-                                .phoneNumber(request.getPhoneNumber())
-                                .defaultCurrency(request.getDefaultCurrency() != null ? request.getDefaultCurrency()
-                                                : "VND")
-                                .language(request.getLanguage() != null ? request.getLanguage() : "vi")
-                                .timezone(request.getTimezone() != null ? request.getTimezone() : "Asia/Ho_Chi_Minh")
-                                .role(UserRole.USER)
-                                .emailVerified(false)
-                                .isActive(true)
-                                .build();
-
-                Users savedUser = usersRepository.save(user);
-                return UserMapper.mapToUserResponse(savedUser);
+        if (usersRepository.existsByEmailAndDeletedAtIsNull(request.getEmail())) {
+            throw new UserAlreadyExistsException("Email already exists");
         }
 
-        @Override
-        @Transactional
-        public AuthResponse login(LoginRequest request, String ipAddress, String userAgent, String deviceName) {
-                Users user = usersRepository.findByUsernameAndDeletedAtIsNull(request.getUsernameOrEmail())
-                                .or(() -> usersRepository.findByEmailAndDeletedAtIsNull(request.getUsernameOrEmail()))
-                                .orElseThrow(() -> new BadCredentialsException("Username or password is not correct"));
+        Users user = Users.builder()
+                .username(request.getUsername())
+                .email(request.getEmail())
+                .password(passwordEncoder.encode(request.getPassword()))
+                .fullName(request.getFullName())
+                .phoneNumber(request.getPhoneNumber())
+                .defaultCurrency(request.getDefaultCurrency() != null ? request.getDefaultCurrency() : "VND")
+                .language(request.getLanguage() != null ? request.getLanguage() : "vi")
+                .timezone(request.getTimezone() != null ? request.getTimezone() : "Asia/Ho_Chi_Minh")
+                .role(UserRole.USER)
+                .emailVerified(false)
+                .isActive(true)
+                .build();
 
-                if (!Boolean.TRUE.equals(user.getIsActive())) {
-                        throw new UserDisabledException(
-                                        "Your account is disabled. Please contact admin for more information.");
-                }
+        Users savedUser = usersRepository.save(user);
+        return UserMapper.mapToUserResponse(savedUser);
+    }
 
-                Authentication authentication = authenticationManager.authenticate(
-                                new UsernamePasswordAuthenticationToken(request.getUsernameOrEmail(),
-                                                request.getPassword()));
+    @Override
+    @Transactional
+    public AuthResponse login(LoginRequest request, String ipAddress, String userAgent, String deviceName) {
+        Users user = usersRepository.findByUsernameAndDeletedAtIsNull(request.getUsernameOrEmail())
+                .or(() -> usersRepository.findByEmailAndDeletedAtIsNull(request.getUsernameOrEmail()))
+                .orElseThrow(() -> new BadCredentialsException("Username or password is not correct"));
 
-                SecurityContextHolder.getContext().setAuthentication(authentication);
-
-                user.setLastLoginAt(LocalDateTime.now());
-                usersRepository.save(user);
-
-                String accessToken = jwtUtils.generateJwtToken(authentication);
-
-                String refreshTokenString = UUID.randomUUID().toString();
-                RefreshTokens refreshToken = RefreshTokens.builder()
-                                .user(user)
-                                .token(refreshTokenString)
-                                .ipAddress(ipAddress)
-                                .userAgent(userAgent)
-                                .deviceName(deviceName)
-                                .expiresAt(LocalDateTime.now().plus(refreshExpirationMs, ChronoUnit.MILLIS))
-                                .isRevoked(false)
-                                .build();
-
-                refreshTokensRepository.save(refreshToken);
-
-                return AuthResponse.builder()
-                                .accessToken(accessToken)
-                                .refreshToken(refreshTokenString)
-                                .user(UserMapper.mapToUserResponse(user))
-                                .build();
+        if (!Boolean.TRUE.equals(user.getIsActive())) {
+            throw new UserDisabledException("Your account is disabled. Please contact admin for more information.");
         }
 
-        @Override
-        @Transactional
-        public AuthResponse refreshToken(TokenRefreshRequest request, String ipAddress, String userAgent,
-                        String deviceName) {
-                String requestRefreshToken = request.getRefreshToken();
+        Authentication authentication = authenticationManager.authenticate(
+                new UsernamePasswordAuthenticationToken(request.getUsernameOrEmail(), request.getPassword())
+        );
 
-                RefreshTokens token = refreshTokensRepository.findByTokenAndIsRevokedFalse(requestRefreshToken)
-                                .orElseThrow(() -> new TokenRefreshException(requestRefreshToken,
-                                                "Refresh token not found or revoked"));
+        SecurityContextHolder.getContext().setAuthentication(authentication);
 
-                if (token.getExpiresAt().isBefore(LocalDateTime.now())) {
-                        refreshTokensRepository.delete(token);
-                        throw new TokenRefreshException(requestRefreshToken,
-                                        "Refresh token expired. Please login again.");
-                }
+        user.setLastLoginAt(LocalDateTime.now());
+        usersRepository.save(user);
 
-                Users user = token.getUser();
-                if (!Boolean.TRUE.equals(user.getIsActive()) || user.getDeletedAt() != null) {
-                        refreshTokensRepository.delete(token);
-                        throw new UserDisabledException(
-                                        "Your account is disabled. Please contact admin for more information.");
-                }
+        String accessToken = jwtUtils.generateJwtToken(authentication);
 
-                // Generate new tokens
-                String accessToken = jwtUtils.generateJwtTokenFromUsername(user.getUsername());
-                String newRefreshTokenString = UUID.randomUUID().toString();
+        String refreshTokenString = UUID.randomUUID().toString();
+        RefreshTokens refreshToken = RefreshTokens.builder()
+                .user(user)
+                .token(refreshTokenString)
+                .ipAddress(ipAddress)
+                .userAgent(userAgent)
+                .deviceName(deviceName)
+                .expiresAt(LocalDateTime.now().plus(refreshExpirationMs, ChronoUnit.MILLIS))
+                .isRevoked(false)
+                .build();
 
-                RefreshTokens newRefreshToken = RefreshTokens.builder()
-                                .user(user)
-                                .token(newRefreshTokenString)
-                                .ipAddress(ipAddress)
-                                .userAgent(userAgent)
-                                .deviceName(deviceName)
-                                .expiresAt(LocalDateTime.now().plus(refreshExpirationMs, ChronoUnit.MILLIS))
-                                .isRevoked(false)
-                                .build();
+        refreshTokensRepository.save(refreshToken);
 
-                // Delete old token and save new token
-                refreshTokensRepository.delete(token);
-                refreshTokensRepository.save(newRefreshToken);
+        return AuthResponse.builder()
+                .accessToken(accessToken)
+                .refreshToken(refreshTokenString)
+                .user(UserMapper.mapToUserResponse(user))
+                .build();
+    }
 
-                return AuthResponse.builder()
-                                .accessToken(accessToken)
-                                .refreshToken(newRefreshTokenString)
-                                .user(UserMapper.mapToUserResponse(user))
-                                .build();
+    @Override
+    @Transactional
+    public AuthResponse refreshToken(TokenRefreshRequest request, String ipAddress, String userAgent, String deviceName) {
+        String requestRefreshToken = request.getRefreshToken();
+
+        RefreshTokens token = refreshTokensRepository.findByTokenAndIsRevokedFalse(requestRefreshToken)
+                .orElseThrow(() -> new TokenRefreshException(requestRefreshToken, "Refresh token not found or revoked"));
+
+        if (token.getExpiresAt().isBefore(LocalDateTime.now())) {
+            refreshTokensRepository.delete(token);
+            throw new TokenRefreshException(requestRefreshToken, "Refresh token expired. Please login again.");
         }
 
-        @Override
-        @Transactional
-        public void logout(String refreshTokenString) {
-                refreshTokensRepository.findByToken(refreshTokenString)
-                                .ifPresent(refreshTokensRepository::delete);
+        Users user = token.getUser();
+        if (!Boolean.TRUE.equals(user.getIsActive()) || user.getDeletedAt() != null) {
+            refreshTokensRepository.delete(token);
+            throw new UserDisabledException("Your account is disabled. Please contact admin for more information.");
         }
 
-        @Override
-        @Transactional(readOnly = true)
-        public List<SessionResponse> getActiveSessions(String username) {
-                Users user = usersRepository.findByUsernameAndDeletedAtIsNull(username)
-                                .orElseThrow(() -> new UsernameNotFoundException("User not found: " + username));
+        // Generate new tokens
+        String accessToken = jwtUtils.generateJwtTokenFromUsername(user.getUsername());
+        String newRefreshTokenString = UUID.randomUUID().toString();
 
-                List<RefreshTokens> activeTokens = refreshTokensRepository
-                                .findByUserIdAndIsRevokedFalseAndExpiresAtAfter(user.getId(), LocalDateTime.now());
+        RefreshTokens newRefreshToken = RefreshTokens.builder()
+                .user(user)
+                .token(newRefreshTokenString)
+                .ipAddress(ipAddress)
+                .userAgent(userAgent)
+                .deviceName(deviceName)
+                .expiresAt(LocalDateTime.now().plus(refreshExpirationMs, ChronoUnit.MILLIS))
+                .isRevoked(false)
+                .build();
 
-                return activeTokens.stream()
-                                .map(token -> SessionResponse.builder()
-                                                .id(token.getId())
-                                                .deviceName(token.getDeviceName())
-                                                .userAgent(token.getUserAgent())
-                                                .ipAddress(token.getIpAddress())
-                                                .createdAt(token.getCreatedAt())
-                                                .expiresAt(token.getExpiresAt())
-                                                .build())
-                                .collect(Collectors.toList());
-        }
+        // Delete old token and save new token
+        refreshTokensRepository.delete(token);
+        refreshTokensRepository.save(newRefreshToken);
+
+        return AuthResponse.builder()
+                .accessToken(accessToken)
+                .refreshToken(newRefreshTokenString)
+                .user(UserMapper.mapToUserResponse(user))
+                .build();
+    }
+
+    @Override
+    @Transactional
+    public void logout(String refreshTokenString) {
+        refreshTokensRepository.findByToken(refreshTokenString)
+                .ifPresent(refreshTokensRepository::delete);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<SessionResponse> getActiveSessions(String username) {
+        Users user = usersRepository.findByUsernameAndDeletedAtIsNull(username)
+                .orElseThrow(() -> new UsernameNotFoundException("User not found: " + username));
+
+        List<RefreshTokens> activeTokens = refreshTokensRepository
+                .findByUserIdAndIsRevokedFalseAndExpiresAtAfter(user.getId(), LocalDateTime.now());
+
+        return activeTokens.stream()
+                .map(token -> SessionResponse.builder()
+                        .id(token.getId())
+                        .deviceName(token.getDeviceName())
+                        .userAgent(token.getUserAgent())
+                        .ipAddress(token.getIpAddress())
+                        .createdAt(token.getCreatedAt())
+                        .expiresAt(token.getExpiresAt())
+                        .build())
+                .collect(Collectors.toList());
+    }
 }
