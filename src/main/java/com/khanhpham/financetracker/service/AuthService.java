@@ -19,4 +19,6 @@ public interface AuthService {
     void logout(String refreshToken);
 
     List<SessionResponse> getActiveSessions(String username);
+
+    void revokeSession(String username, Long sessionId);
 }

@@ -34,9 +34,9 @@ public class GlobalExceptionHandler {
         return new ResponseEntity<>(apiException, HttpStatus.FORBIDDEN);
     }
 
-    @ExceptionHandler({UsernameNotFoundException.class, org.springframework.security.core.userdetails.UsernameNotFoundException.class})
+    @ExceptionHandler({UsernameNotFoundException.class, org.springframework.security.core.userdetails.UsernameNotFoundException.class, ResourceNotFoundException.class})
     public ResponseEntity<ApiException> handleUsernameNotFoundException(Exception ex, WebRequest request) {
-        log.warn("User not found: {}", ex.getMessage());
+        log.warn("Resource not found: {}", ex.getMessage());
         ApiException apiException = ApiException.builder()
                 .timestamp(LocalDateTime.now())
                 .status(HttpStatus.NOT_FOUND.value())

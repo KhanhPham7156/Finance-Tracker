@@ -6,6 +6,7 @@ import com.khanhpham.financetracker.dto.request.TokenRefreshRequest;
 import com.khanhpham.financetracker.dto.response.AuthResponse;
 import com.khanhpham.financetracker.dto.response.SessionResponse;
 import com.khanhpham.financetracker.dto.response.UserResponse;
+import com.khanhpham.financetracker.exception.ResourceNotFoundException;
 import com.khanhpham.financetracker.exception.TokenRefreshException;
 import com.khanhpham.financetracker.exception.UserAlreadyExistsException;
 import com.khanhpham.financetracker.exception.UserDisabledException;
@@ -201,5 +202,21 @@ public class AuthServiceImpl implements AuthService {
                         .expiresAt(token.getExpiresAt())
                         .build())
                 .collect(Collectors.toList());
+    }
+
+    @Override
+    @Transactional
+    public void revokeSession(String username, Long sessionId) {
+        Users user = usersRepository.findByUsernameAndDeletedAtIsNull(username)
+                .orElseThrow(() -> new UsernameNotFoundException("User not found: " + username));
+
+        RefreshTokens token = refreshTokensRepository.findById(sessionId)
+                .orElseThrow(() -> new ResourceNotFoundException("Session not found with id: " + sessionId));
+
+        if (!token.getUser().getId().equals(user.getId())) {
+            throw new ResourceNotFoundException("Session not found with id: " + sessionId);
+        }
+
+        refreshTokensRepository.delete(token);
     }
 }

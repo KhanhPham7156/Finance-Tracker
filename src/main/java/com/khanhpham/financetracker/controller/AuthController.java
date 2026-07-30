@@ -76,4 +76,12 @@ public class AuthController {
         List<SessionResponse> sessions = authService.getActiveSessions(username);
         return ResponseEntity.ok(sessions);
     }
+
+    @DeleteMapping("/sessions/{id}")
+    public ResponseEntity<Void> revokeSession(@PathVariable("id") Long id, Authentication authentication) {
+        String username = (authentication != null) ? authentication.getName()
+                : SecurityContextHolder.getContext().getAuthentication().getName();
+        authService.revokeSession(username, id);
+        return ResponseEntity.noContent().build();
+    }
 }
