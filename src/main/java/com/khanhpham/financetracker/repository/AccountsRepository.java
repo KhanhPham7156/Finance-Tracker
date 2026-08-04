@@ -15,4 +15,6 @@ public interface AccountsRepository extends JpaRepository<Accounts, Long>, JpaSp
     List<Accounts> findActiveAccountsByUserId(@Param("userId") Long userId);
 
     Optional<Accounts> findByIdAndUserIdAndDeletedAtIsNull(Long id, Long userId);
+
+    boolean existsByUserIdAndNameIgnoreCaseAndDeletedAtIsNull(Long userId, String name);
 }

@@ -47,9 +47,9 @@ public class GlobalExceptionHandler {
         return new ResponseEntity<>(apiException, HttpStatus.NOT_FOUND);
     }
 
-    @ExceptionHandler(UserAlreadyExistsException.class)
-    public ResponseEntity<ApiException> handleUserAlreadyExistsException(UserAlreadyExistsException ex, WebRequest request) {
-        log.warn("Registration conflict: {}", ex.getMessage());
+    @ExceptionHandler({UserAlreadyExistsException.class, AccountAlreadyExistsException.class})
+    public ResponseEntity<ApiException> handleAlreadyExistsException(RuntimeException ex, WebRequest request) {
+        log.warn("Resource conflict: {}", ex.getMessage());
         ApiException apiException = ApiException.builder()
                 .timestamp(LocalDateTime.now())
                 .status(HttpStatus.CONFLICT.value())
