@@ -1,8 +1,10 @@
 package com.khanhpham.financetracker.service.impl;
 
 import com.khanhpham.financetracker.dto.request.CreateAccountRequest;
+import com.khanhpham.financetracker.dto.request.UpdateAccountRequest;
 import com.khanhpham.financetracker.dto.response.AccountResponse;
 import com.khanhpham.financetracker.exception.AccountAlreadyExistsException;
+import com.khanhpham.financetracker.exception.AccountNotFoundException;
 import com.khanhpham.financetracker.exception.UsernameNotFoundException;
 import com.khanhpham.financetracker.model.Accounts;
 import com.khanhpham.financetracker.model.Users;
@@ -15,8 +17,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
-
-import com.khanhpham.financetracker.exception.AccountNotFoundException;
 
 @Service
 @RequiredArgsConstructor
@@ -78,5 +78,48 @@ public class AccountsServiceImpl implements AccountsService {
                 .orElseThrow(() -> new AccountNotFoundException("Account not found with id: " + id));
 
         return AccountMapper.toAccountResponse(account);
+    }
+
+    @Override
+    @Transactional
+    public AccountResponse updateAccount(String username, Long id, UpdateAccountRequest request) {
+        Users user = usersRepository.findByUsernameAndDeletedAtIsNull(username)
+                .orElseThrow(() -> new UsernameNotFoundException("User not found with username: " + username));
+
+        Accounts account = accountsRepository.findByIdAndUserIdAndDeletedAtIsNull(id, user.getId())
+                .orElseThrow(() -> new AccountNotFoundException("Account not found with id: " + id));
+
+        if (request.getName() != null && !request.getName().isBlank()) {
+            String newName = request.getName().trim();
+            if (!newName.equalsIgnoreCase(account.getName())) {
+                if (accountsRepository.existsByUserIdAndNameIgnoreCaseAndDeletedAtIsNull(user.getId(), newName)) {
+                    throw new AccountAlreadyExistsException("Account with name '" + newName + "' already exists");
+                }
+                account.setName(newName);
+            }
+        }
+
+        if (request.getType() != null) {
+            account.setType(request.getType());
+        }
+
+        if (request.getCurrencyCode() != null && !request.getCurrencyCode().isBlank()) {
+            account.setCurrencyCode(request.getCurrencyCode().trim().toUpperCase());
+        }
+
+        if (request.getIcon() != null) {
+            account.setIcon(request.getIcon());
+        }
+
+        if (request.getColor() != null) {
+            account.setColor(request.getColor());
+        }
+
+        if (request.getIsActive() != null) {
+            account.setIsActive(request.getIsActive());
+        }
+
+        Accounts updatedAccount = accountsRepository.save(account);
+        return AccountMapper.toAccountResponse(updatedAccount);
     }
 }

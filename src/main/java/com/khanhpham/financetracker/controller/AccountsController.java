@@ -1,6 +1,7 @@
 package com.khanhpham.financetracker.controller;
 
 import com.khanhpham.financetracker.dto.request.CreateAccountRequest;
+import com.khanhpham.financetracker.dto.request.UpdateAccountRequest;
 import com.khanhpham.financetracker.dto.response.AccountResponse;
 import com.khanhpham.financetracker.service.AccountsService;
 import jakarta.validation.Valid;
@@ -43,6 +44,17 @@ public class AccountsController {
         String username = (authentication != null) ? authentication.getName()
                 : SecurityContextHolder.getContext().getAuthentication().getName();
         AccountResponse response = accountsService.getAccountById(username, id);
+        return ResponseEntity.ok(response);
+    }
+
+    @PatchMapping("/{id}")
+    public ResponseEntity<AccountResponse> updateAccount(
+            Authentication authentication,
+            @PathVariable Long id,
+            @Valid @RequestBody UpdateAccountRequest request) {
+        String username = (authentication != null) ? authentication.getName()
+                : SecurityContextHolder.getContext().getAuthentication().getName();
+        AccountResponse response = accountsService.updateAccount(username, id, request);
         return ResponseEntity.ok(response);
     }
 }
