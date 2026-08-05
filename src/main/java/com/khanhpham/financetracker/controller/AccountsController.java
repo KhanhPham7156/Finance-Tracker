@@ -37,4 +37,12 @@ public class AccountsController {
         List<AccountResponse> responses = accountsService.getAllAccounts(username);
         return ResponseEntity.ok(responses);
     }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<AccountResponse> getAccountById(Authentication authentication, @PathVariable Long id) {
+        String username = (authentication != null) ? authentication.getName()
+                : SecurityContextHolder.getContext().getAuthentication().getName();
+        AccountResponse response = accountsService.getAccountById(username, id);
+        return ResponseEntity.ok(response);
+    }
 }

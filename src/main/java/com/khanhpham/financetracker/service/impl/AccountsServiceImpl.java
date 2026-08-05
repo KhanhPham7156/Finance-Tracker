@@ -16,6 +16,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
+import com.khanhpham.financetracker.exception.AccountNotFoundException;
+
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -65,5 +67,16 @@ public class AccountsServiceImpl implements AccountsService {
         return accounts.stream()
                 .map(AccountMapper::toAccountResponse)
                 .toList();
+    }
+
+    @Override 
+    public AccountResponse getAccountById(String username, Long id){
+        Users user = usersRepository.findByUsernameAndDeletedAtIsNull(username)
+                .orElseThrow(() -> new UsernameNotFoundException("User not found with username: " + username));
+
+        Accounts account = accountsRepository.findByIdAndUserIdAndDeletedAtIsNull(id, user.getId())
+                .orElseThrow(() -> new AccountNotFoundException("Account not found with id: " + id));
+
+        return AccountMapper.toAccountResponse(account);
     }
 }

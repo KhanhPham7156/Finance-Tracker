@@ -8,4 +8,5 @@ import java.util.List;
 public interface AccountsService {
     AccountResponse createAccount(String username, CreateAccountRequest request);
     List<AccountResponse> getAllAccounts(String username);
+    AccountResponse getAccountById(String username, Long id);
 }
