@@ -57,4 +57,12 @@ public class AccountsController {
         AccountResponse response = accountsService.updateAccount(username, id, request);
         return ResponseEntity.ok(response);
     }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deleteAccount(Authentication authentication, @PathVariable Long id) {
+        String username = (authentication != null) ? authentication.getName()
+                : SecurityContextHolder.getContext().getAuthentication().getName();
+        accountsService.deleteAccount(username, id);
+        return ResponseEntity.noContent().build();
+    }
 }

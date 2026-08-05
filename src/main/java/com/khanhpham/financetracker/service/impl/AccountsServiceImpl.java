@@ -16,6 +16,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Service
@@ -121,5 +122,19 @@ public class AccountsServiceImpl implements AccountsService {
 
         Accounts updatedAccount = accountsRepository.save(account);
         return AccountMapper.toAccountResponse(updatedAccount);
+    }
+
+    @Override
+    @Transactional
+    public void deleteAccount(String username, Long id) {
+        Users user = usersRepository.findByUsernameAndDeletedAtIsNull(username)
+                .orElseThrow(() -> new UsernameNotFoundException("User not found with username: " + username));
+
+        Accounts account = accountsRepository.findByIdAndUserIdAndDeletedAtIsNull(id, user.getId())
+                .orElseThrow(() -> new AccountNotFoundException("Account not found with id: " + id));
+
+        account.setDeletedAt(LocalDateTime.now());
+        account.setIsActive(false);
+        accountsRepository.save(account);
     }
 }

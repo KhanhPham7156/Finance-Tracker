@@ -11,4 +11,5 @@ public interface AccountsService {
     List<AccountResponse> getAllAccounts(String username);
     AccountResponse getAccountById(String username, Long id);
     AccountResponse updateAccount(String username, Long id, UpdateAccountRequest request);
+    void deleteAccount(String username, Long id);
 }

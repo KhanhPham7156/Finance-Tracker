@@ -1,10 +1,15 @@
 package com.khanhpham.financetracker.service.impl;
 
+import com.khanhpham.financetracker.dto.response.AccountResponse;
 import com.khanhpham.financetracker.dto.response.UserResponse;
+import com.khanhpham.financetracker.exception.AccountNotFoundException;
+import com.khanhpham.financetracker.model.Accounts;
 import com.khanhpham.financetracker.model.Users;
+import com.khanhpham.financetracker.repository.AccountsRepository;
 import com.khanhpham.financetracker.repository.RefreshTokensRepository;
 import com.khanhpham.financetracker.repository.UsersRepository;
 import com.khanhpham.financetracker.service.AdminService;
+import com.khanhpham.financetracker.util.AccountMapper;
 import com.khanhpham.financetracker.util.UserMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -23,6 +28,9 @@ public class AdminServiceImpl implements AdminService {
 
     @Autowired
     private RefreshTokensRepository refreshTokensRepository;
+
+    @Autowired
+    private AccountsRepository accountsRepository;
     
     @Override
     @Transactional(readOnly = true)
@@ -71,5 +79,40 @@ public class AdminServiceImpl implements AdminService {
         user.setDeletedAt(null);
         user.setIsActive(true);
         usersRepository.save(user);
+    }
+
+    @Override
+    @Transactional
+    public void restoreAccount(long id) {
+        Accounts account = accountsRepository.findById(id)
+                .orElseThrow(() -> new AccountNotFoundException("Account not found with id: " + id));
+
+        account.setDeletedAt(null);
+        account.setIsActive(true);
+        accountsRepository.save(account);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<AccountResponse> getAllAccounts(Long userId, Boolean includeDeleted) {
+        boolean showDeleted = Boolean.TRUE.equals(includeDeleted);
+        List<Accounts> accounts;
+
+        if (userId != null) {
+            if (!usersRepository.existsById(userId)) {
+                throw new UsernameNotFoundException("User not found with id: " + userId);
+            }
+            accounts = showDeleted
+                    ? accountsRepository.findByUserId(userId)
+                    : accountsRepository.findByUserIdAndDeletedAtIsNull(userId);
+        } else {
+            accounts = showDeleted
+                    ? accountsRepository.findAll()
+                    : accountsRepository.findByDeletedAtIsNull();
+        }
+
+        return accounts.stream()
+                .map(AccountMapper::toAccountResponse)
+                .collect(Collectors.toList());
     }
 }

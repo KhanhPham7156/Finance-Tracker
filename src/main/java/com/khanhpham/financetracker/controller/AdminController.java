@@ -1,5 +1,6 @@
 package com.khanhpham.financetracker.controller;
 
+import com.khanhpham.financetracker.dto.response.AccountResponse;
 import com.khanhpham.financetracker.dto.response.UserResponse;
 import com.khanhpham.financetracker.service.AdminService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,6 +27,14 @@ public class AdminController {
         return ResponseEntity.ok(users);
     }
 
+    @GetMapping("/accounts")
+    public ResponseEntity<List<AccountResponse>> getAllAccounts(
+            @RequestParam(required = false) Long userId,
+            @RequestParam(required = false, defaultValue = "false") Boolean includeDeleted) {
+        List<AccountResponse> accounts = adminService.getAllAccounts(userId, includeDeleted);
+        return ResponseEntity.ok(accounts);
+    }
+
     @PutMapping("/users/{id}/disable")
     public ResponseEntity<Void> disableUser(@PathVariable long id) {
         adminService.disableUser(id);
@@ -47,6 +56,12 @@ public class AdminController {
     @PutMapping("/users/{id}/restore")
     public ResponseEntity<Void> restoreUser(@PathVariable long id) {
         adminService.restoreUser(id);
+        return ResponseEntity.ok().build();
+    }
+
+    @PutMapping("/accounts/{id}/restore")
+    public ResponseEntity<Void> restoreAccount(@PathVariable long id) {
+        adminService.restoreAccount(id);
         return ResponseEntity.ok().build();
     }
 }

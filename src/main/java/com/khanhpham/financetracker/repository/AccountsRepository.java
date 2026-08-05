@@ -11,6 +11,10 @@ import java.util.Optional;
 public interface AccountsRepository extends JpaRepository<Accounts, Long>, JpaSpecificationExecutor<Accounts> {
     List<Accounts> findByUserIdAndDeletedAtIsNull(Long userId);
 
+    List<Accounts> findByUserId(Long userId);
+
+    List<Accounts> findByDeletedAtIsNull();
+
     @Query("SELECT a FROM Accounts a WHERE a.user.id = :userId AND a.isActive = true AND a.deletedAt IS NULL")
     List<Accounts> findActiveAccountsByUserId(@Param("userId") Long userId);
 
