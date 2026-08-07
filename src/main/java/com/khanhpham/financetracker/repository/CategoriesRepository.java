@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 import com.khanhpham.financetracker.model.Categories;
+import com.khanhpham.financetracker.model.enums.CategoryType;
 import java.util.List;
 import java.util.Optional;
 
@@ -22,4 +23,10 @@ public interface CategoriesRepository extends JpaRepository<Categories, Long>, J
     List<Categories> findByIsDefaultTrueAndDeletedAtIsNull();
 
     Optional<Categories> findByIdAndUserIdAndDeletedAtIsNull(Long id, Long userId);
+
+    @Query("SELECT c FROM Categories c WHERE (c.user.id = :userId OR c.isDefault = true) AND c.deletedAt IS NULL ORDER BY c.name ASC")
+    List<Categories> findAllAccessibleCategories(@Param("userId") Long userId);
+
+    @Query("SELECT c FROM Categories c WHERE (c.user.id = :userId OR c.isDefault = true) AND c.type = :type AND c.deletedAt IS NULL ORDER BY c.name ASC")
+    List<Categories> findAllAccessibleCategoriesWithType(@Param("userId") Long userId, @Param("type") CategoryType type);
 }
