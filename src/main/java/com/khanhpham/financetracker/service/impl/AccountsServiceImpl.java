@@ -16,6 +16,10 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.khanhpham.financetracker.model.enums.CategoryType;
+import com.khanhpham.financetracker.repository.TransactionsRepository;
+
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -26,6 +30,7 @@ public class AccountsServiceImpl implements AccountsService {
 
     private final AccountsRepository accountsRepository;
     private final UsersRepository usersRepository;
+    private final TransactionsRepository transactionsRepository;
 
     @Override
     @Transactional
@@ -135,6 +140,29 @@ public class AccountsServiceImpl implements AccountsService {
 
         account.setDeletedAt(LocalDateTime.now());
         account.setIsActive(false);
+        accountsRepository.save(account);
+    }
+
+    @Override
+    @Transactional
+    public void updateAccountBalance(Long accountId) {
+        Accounts account = accountsRepository.findById(accountId).orElse(null);
+        if (account == null) {
+            return;
+        }
+
+        BigDecimal totalIncome = transactionsRepository.sumAmountByAccountIdAndCategoryType(accountId, CategoryType.INCOME);
+        BigDecimal totalExpense = transactionsRepository.sumAmountByAccountIdAndCategoryType(accountId, CategoryType.EXPENSE);
+
+        if (totalIncome == null) {
+            totalIncome = BigDecimal.ZERO;
+        }
+        if (totalExpense == null) {
+            totalExpense = BigDecimal.ZERO;
+        }
+
+        BigDecimal updatedBalance = account.getInitialBalance().add(totalIncome).subtract(totalExpense);
+        account.setCurrentBalance(updatedBalance);
         accountsRepository.save(account);
     }
 }

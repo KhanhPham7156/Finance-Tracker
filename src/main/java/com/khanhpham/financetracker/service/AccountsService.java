@@ -12,4 +12,5 @@ public interface AccountsService {
     AccountResponse getAccountById(String username, Long id);
     AccountResponse updateAccount(String username, Long id, UpdateAccountRequest request);
     void deleteAccount(String username, Long id);
+    void updateAccountBalance(Long accountId);
 }
