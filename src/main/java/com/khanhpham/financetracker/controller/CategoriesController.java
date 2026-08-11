@@ -1,9 +1,12 @@
 package com.khanhpham.financetracker.controller;
 
+import com.khanhpham.financetracker.dto.request.CreateCategoryRequest;
 import com.khanhpham.financetracker.dto.response.CategoryResponse;
 import com.khanhpham.financetracker.model.enums.CategoryType;
 import com.khanhpham.financetracker.service.CategoriesService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -17,6 +20,16 @@ import java.util.List;
 public class CategoriesController {
 
     private final CategoriesService categoriesService;
+
+    @PostMapping
+    public ResponseEntity<CategoryResponse> createCategory(
+            Authentication authentication,
+            @Valid @RequestBody CreateCategoryRequest request) {
+        String username = (authentication != null) ? authentication.getName()
+                : SecurityContextHolder.getContext().getAuthentication().getName();
+        CategoryResponse category = categoriesService.createCategory(username, request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(category);
+    }
 
     @GetMapping
     public ResponseEntity<List<CategoryResponse>> getCategories(
