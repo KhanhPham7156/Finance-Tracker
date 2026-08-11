@@ -47,7 +47,7 @@ public class GlobalExceptionHandler {
         return new ResponseEntity<>(apiException, HttpStatus.NOT_FOUND);
     }
 
-    @ExceptionHandler({UserAlreadyExistsException.class, AccountAlreadyExistsException.class})
+    @ExceptionHandler({UserAlreadyExistsException.class, AccountAlreadyExistsException.class, CategoryAlreadyExistsException.class})
     public ResponseEntity<ApiException> handleAlreadyExistsException(RuntimeException ex, WebRequest request) {
         log.warn("Resource conflict: {}", ex.getMessage());
         ApiException apiException = ApiException.builder()
@@ -141,6 +141,19 @@ public class GlobalExceptionHandler {
                 .status(HttpStatus.BAD_REQUEST.value())
                 .error(HttpStatus.BAD_REQUEST.getReasonPhrase())
                 .message(ex.getMessage())
+                .path(request.getDescription(false).replace("uri=", ""))
+                .build();
+        return new ResponseEntity<>(apiException, HttpStatus.BAD_REQUEST);
+    }
+
+    @ExceptionHandler(org.springframework.http.converter.HttpMessageNotReadableException.class)
+    public ResponseEntity<ApiException> handleHttpMessageNotReadable(org.springframework.http.converter.HttpMessageNotReadableException ex, WebRequest request) {
+        log.warn("Malformed JSON request: {}", ex.getMessage());
+        ApiException apiException = ApiException.builder()
+                .timestamp(LocalDateTime.now())
+                .status(HttpStatus.BAD_REQUEST.value())
+                .error(HttpStatus.BAD_REQUEST.getReasonPhrase())
+                .message("Malformed JSON body or invalid syntax")
                 .path(request.getDescription(false).replace("uri=", ""))
                 .build();
         return new ResponseEntity<>(apiException, HttpStatus.BAD_REQUEST);

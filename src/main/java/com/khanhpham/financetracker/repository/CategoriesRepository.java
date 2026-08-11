@@ -24,6 +24,12 @@ public interface CategoriesRepository extends JpaRepository<Categories, Long>, J
 
     Optional<Categories> findByIdAndUserIdAndDeletedAtIsNull(Long id, Long userId);
 
+    Optional<Categories> findByIdAndDeletedAtIsNull(Long id);
+
+    boolean existsByUserIdAndParentCategoryIsNullAndTypeAndNameIgnoreCaseAndDeletedAtIsNull(Long userId, CategoryType type, String name);
+
+    boolean existsByUserIdAndParentCategoryIdAndTypeAndNameIgnoreCaseAndDeletedAtIsNull(Long userId, Long parentCategoryId, CategoryType type, String name);
+
     @Query("SELECT c FROM Categories c WHERE (c.user.id = :userId OR c.isDefault = true) AND c.deletedAt IS NULL ORDER BY c.name ASC")
     List<Categories> findAllAccessibleCategories(@Param("userId") Long userId);
 
