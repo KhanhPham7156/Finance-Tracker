@@ -1,6 +1,7 @@
 package com.khanhpham.financetracker.service;
 
 import com.khanhpham.financetracker.dto.request.CreateCategoryRequest;
+import com.khanhpham.financetracker.dto.request.UpdateCategoryRequest;
 import com.khanhpham.financetracker.dto.response.CategoryResponse;
 import com.khanhpham.financetracker.exception.*;
 import com.khanhpham.financetracker.model.Categories;
@@ -320,5 +321,140 @@ class CategoriesServiceImplTest {
 
         assertThatThrownBy(() -> categoriesService.createCategory("unknown", request))
                 .isInstanceOf(UsernameNotFoundException.class);
+    }
+
+    @Test
+    @DisplayName("Update category successfully")
+    void updateCategory_success_updateFields() {
+        UpdateCategoryRequest request = UpdateCategoryRequest.builder()
+                .name("Updated Shopping")
+                .icon("shopping-cart")
+                .color("#00FF00")
+                .build();
+
+        Categories existingCategory = Categories.builder()
+                .id(100L)
+                .user(testUser)
+                .name("Shopping")
+                .type(CategoryType.EXPENSE)
+                .icon("shopping-bag")
+                .color("#FF5733")
+                .isDefault(false)
+                .build();
+
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("testuser"))
+                .thenReturn(Optional.of(testUser));
+        when(categoriesRepository.findByIdAndUserIdAndDeletedAtIsNull(100L, 1L))
+                .thenReturn(Optional.of(existingCategory));
+        when(categoriesRepository.existsByUserIdAndParentCategoryIsNullAndTypeAndNameIgnoreCaseAndIdNotAndDeletedAtIsNull(1L, CategoryType.EXPENSE, "Updated Shopping", 100L))
+                .thenReturn(false);
+        when(categoriesRepository.save(any(Categories.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        CategoryResponse response = categoriesService.updateCategory("testuser", 100L, request);
+
+        assertThat(response).isNotNull();
+        assertThat(response.getId()).isEqualTo(100L);
+        assertThat(response.getName()).isEqualTo("Updated Shopping");
+        assertThat(response.getIcon()).isEqualTo("shopping-cart");
+        assertThat(response.getColor()).isEqualTo("#00FF00");
+
+        verify(categoriesRepository).save(existingCategory);
+    }
+
+    @Test
+    @DisplayName("Throw CategoryNotFoundException when category to update is not found or is default")
+    void updateCategory_throwsCategoryNotFound_whenNotFoundOrDefault() {
+        UpdateCategoryRequest request = UpdateCategoryRequest.builder()
+                .name("New Name")
+                .build();
+
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("testuser"))
+                .thenReturn(Optional.of(testUser));
+        when(categoriesRepository.findByIdAndUserIdAndDeletedAtIsNull(999L, 1L))
+                .thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> categoriesService.updateCategory("testuser", 999L, request))
+                .isInstanceOf(CategoryNotFoundException.class)
+                .hasMessageContaining("Category not found with id: 999");
+    }
+
+    @Test
+    @DisplayName("Throw CategoryAlreadyExistsException when update name conflicts with existing category")
+    void updateCategory_throwsCategoryAlreadyExists_whenDuplicateName() {
+        UpdateCategoryRequest request = UpdateCategoryRequest.builder()
+                .name("Food & Dining")
+                .build();
+
+        Categories existingCategory = Categories.builder()
+                .id(100L)
+                .user(testUser)
+                .name("Shopping")
+                .type(CategoryType.EXPENSE)
+                .isDefault(false)
+                .build();
+
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("testuser"))
+                .thenReturn(Optional.of(testUser));
+        when(categoriesRepository.findByIdAndUserIdAndDeletedAtIsNull(100L, 1L))
+                .thenReturn(Optional.of(existingCategory));
+        when(categoriesRepository.existsByUserIdAndParentCategoryIsNullAndTypeAndNameIgnoreCaseAndIdNotAndDeletedAtIsNull(1L, CategoryType.EXPENSE, "Food & Dining", 100L))
+                .thenReturn(true);
+
+        assertThatThrownBy(() -> categoriesService.updateCategory("testuser", 100L, request))
+                .isInstanceOf(CategoryAlreadyExistsException.class)
+                .hasMessageContaining("Category with name 'Food & Dining' already exists");
+    }
+
+    @Test
+    @DisplayName("Throw InvalidCategoryHierarchyException when category sets itself as parent")
+    void updateCategory_throwsInvalidCategoryHierarchy_whenSelfParenting() {
+        UpdateCategoryRequest request = UpdateCategoryRequest.builder()
+                .parentCategoryId(100L)
+                .build();
+
+        Categories existingCategory = Categories.builder()
+                .id(100L)
+                .user(testUser)
+                .name("Shopping")
+                .type(CategoryType.EXPENSE)
+                .isDefault(false)
+                .build();
+
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("testuser"))
+                .thenReturn(Optional.of(testUser));
+        when(categoriesRepository.findByIdAndUserIdAndDeletedAtIsNull(100L, 1L))
+                .thenReturn(Optional.of(existingCategory));
+
+        assertThatThrownBy(() -> categoriesService.updateCategory("testuser", 100L, request))
+                .isInstanceOf(InvalidCategoryHierarchyException.class)
+                .hasMessageContaining("Category cannot be its own parent");
+    }
+
+    @Test
+    @DisplayName("Throw InvalidCategoryHierarchyException when category with subcategories attempts to become a subcategory")
+    void updateCategory_throwsInvalidCategoryHierarchy_whenCategoryHasChildrenAndBecomesSubcategory() {
+        UpdateCategoryRequest request = UpdateCategoryRequest.builder()
+                .parentCategoryId(10L)
+                .build();
+
+        Categories existingCategory = Categories.builder()
+                .id(100L)
+                .user(testUser)
+                .name("Shopping")
+                .type(CategoryType.EXPENSE)
+                .isDefault(false)
+                .build();
+
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("testuser"))
+                .thenReturn(Optional.of(testUser));
+        when(categoriesRepository.findByIdAndUserIdAndDeletedAtIsNull(100L, 1L))
+                .thenReturn(Optional.of(existingCategory));
+        when(categoriesRepository.existsByParentCategoryIdAndDeletedAtIsNull(100L))
+                .thenReturn(true);
+
+        assertThatThrownBy(() -> categoriesService.updateCategory("testuser", 100L, request))
+                .isInstanceOf(InvalidCategoryHierarchyException.class)
+                .hasMessageContaining("Category with subcategories cannot be converted into a subcategory");
     }
 }

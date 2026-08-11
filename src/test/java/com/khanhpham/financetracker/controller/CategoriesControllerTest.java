@@ -3,6 +3,7 @@ package com.khanhpham.financetracker.controller;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.khanhpham.financetracker.dto.request.CreateCategoryRequest;
+import com.khanhpham.financetracker.dto.request.UpdateCategoryRequest;
 import com.khanhpham.financetracker.dto.response.CategoryResponse;
 import com.khanhpham.financetracker.exception.CategoryAlreadyExistsException;
 import com.khanhpham.financetracker.exception.CategoryTypeMismatchException;
@@ -28,6 +29,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -165,5 +167,51 @@ class CategoriesControllerTest {
                         .principal(authentication))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].name").value("Food & Dining"));
+    }
+
+    @Test
+    @DisplayName("PATCH /api/v1/categories/{id} - Success returns 200 OK")
+    void updateCategory_success_returns200OK() throws Exception {
+        UpdateCategoryRequest request = UpdateCategoryRequest.builder()
+                .name("Updated Shopping")
+                .icon("shopping-cart")
+                .color("#00FF00")
+                .build();
+
+        CategoryResponse mockResponse = CategoryResponse.builder()
+                .id(100L)
+                .name("Updated Shopping")
+                .type(CategoryType.EXPENSE)
+                .icon("shopping-cart")
+                .color("#00FF00")
+                .isDefault(false)
+                .build();
+
+        when(categoriesService.updateCategory(eq("testuser"), eq(100L), any(UpdateCategoryRequest.class)))
+                .thenReturn(mockResponse);
+
+        mockMvc.perform(patch("/api/v1/categories/100")
+                        .principal(authentication)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(100L))
+                .andExpect(jsonPath("$.name").value("Updated Shopping"))
+                .andExpect(jsonPath("$.icon").value("shopping-cart"))
+                .andExpect(jsonPath("$.color").value("#00FF00"));
+    }
+
+    @Test
+    @DisplayName("PATCH /api/v1/categories/{id} - Invalid request body returns 400 Bad Request")
+    void updateCategory_invalidRequest_returns400BadRequest() throws Exception {
+        UpdateCategoryRequest invalidRequest = UpdateCategoryRequest.builder()
+                .name("a".repeat(101))
+                .build();
+
+        mockMvc.perform(patch("/api/v1/categories/100")
+                        .principal(authentication)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(invalidRequest)))
+                .andExpect(status().isBadRequest());
     }
 }

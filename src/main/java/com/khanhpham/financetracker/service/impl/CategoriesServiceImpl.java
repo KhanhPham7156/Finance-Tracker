@@ -1,6 +1,7 @@
 package com.khanhpham.financetracker.service.impl;
 
 import com.khanhpham.financetracker.dto.request.CreateCategoryRequest;
+import com.khanhpham.financetracker.dto.request.UpdateCategoryRequest;
 import com.khanhpham.financetracker.dto.response.CategoryResponse;
 import com.khanhpham.financetracker.exception.*;
 import com.khanhpham.financetracker.model.Categories;
@@ -14,7 +15,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -79,6 +79,119 @@ public class CategoriesServiceImpl implements CategoriesService {
 
         Categories savedCategory = categoriesRepository.save(category);
         return CategoryMapper.toCategoryResponse(savedCategory);
+    }
+
+    @Override
+    @Transactional
+    public CategoryResponse updateCategory(String username, Long id, UpdateCategoryRequest request) {
+        Users user = usersRepository.findByUsernameAndDeletedAtIsNull(username)
+                .orElseThrow(() -> new UsernameNotFoundException("User not found with username: " + username));
+
+        Categories category = categoriesRepository.findByIdAndUserIdAndDeletedAtIsNull(id, user.getId())
+                .orElseThrow(() -> new CategoryNotFoundException("Category not found with id: " + id));
+
+        CategoryType targetType = (request.getType() != null) ? request.getType() : category.getType();
+        validateCategoryTypeChange(category, request.getType());
+
+        Categories newParent = resolveAndValidateParent(user, category, request.getParentCategoryId(), targetType);
+        boolean parentChanged = (request.getParentCategoryId() != null)
+                && (category.getParentCategory() == null || !category.getParentCategory().getId().equals(request.getParentCategoryId()));
+
+        String targetName = (request.getName() != null && !request.getName().isBlank())
+                ? request.getName().trim()
+                : category.getName();
+
+        checkDuplicateCategoryName(user, category, newParent, targetType, targetName, parentChanged);
+
+        updateCategoryFields(category, targetName, targetType, newParent, request);
+
+        Categories updatedCategory = categoriesRepository.save(category);
+        return CategoryMapper.toCategoryResponse(updatedCategory);
+    }
+
+    private void validateCategoryTypeChange(Categories category, CategoryType newType) {
+        if (newType != null && newType != category.getType()) {
+            boolean hasChildren = categoriesRepository.existsByParentCategoryIdAndDeletedAtIsNull(category.getId());
+            if (hasChildren) {
+                throw new CategoryTypeMismatchException("Cannot change type of category that contains subcategories");
+            }
+        }
+    }
+
+    private Categories resolveAndValidateParent(Users user, Categories category, Long parentCategoryId, CategoryType targetType) {
+        if (parentCategoryId == null) {
+            Categories existingParent = category.getParentCategory();
+            if (existingParent != null && targetType != existingParent.getType()) {
+                throw new CategoryTypeMismatchException(
+                        String.format("Subcategory type (%s) must match parent category type (%s)", targetType, existingParent.getType())
+                );
+            }
+            return existingParent;
+        }
+
+        if (parentCategoryId.equals(category.getId())) {
+            throw new InvalidCategoryHierarchyException("Category cannot be its own parent");
+        }
+
+        boolean hasChildren = categoriesRepository.existsByParentCategoryIdAndDeletedAtIsNull(category.getId());
+        if (hasChildren) {
+            throw new InvalidCategoryHierarchyException("Category with subcategories cannot be converted into a subcategory");
+        }
+
+        Categories newParent = categoriesRepository.findByIdAndDeletedAtIsNull(parentCategoryId)
+                .orElseThrow(() -> new CategoryNotFoundException("Parent category not found with id: " + parentCategoryId));
+
+        boolean isUserOwned = newParent.getUser() != null && newParent.getUser().getId().equals(user.getId());
+        boolean isDefault = Boolean.TRUE.equals(newParent.getIsDefault());
+
+        if (!isUserOwned && !isDefault) {
+            throw new CategoryNotFoundException("Parent category not found with id: " + parentCategoryId);
+        }
+
+        if (newParent.getType() != targetType) {
+            throw new CategoryTypeMismatchException(
+                    String.format("Subcategory type (%s) must match parent category type (%s)", targetType, newParent.getType())
+            );
+        }
+
+        if (newParent.getParentCategory() != null) {
+            throw new InvalidCategoryHierarchyException("Subcategories cannot have subcategories (maximum 2-level hierarchy allowed)");
+        }
+
+        return newParent;
+    }
+
+    private void checkDuplicateCategoryName(Users user, Categories category, Categories newParent, CategoryType targetType, String targetName, boolean parentChanged) {
+        boolean nameChanged = !targetName.equalsIgnoreCase(category.getName());
+        boolean typeChanged = targetType != category.getType();
+
+        if (nameChanged || parentChanged || typeChanged) {
+            boolean exists = (newParent != null)
+                    ? categoriesRepository.existsByUserIdAndParentCategoryIdAndTypeAndNameIgnoreCaseAndIdNotAndDeletedAtIsNull(
+                            user.getId(), newParent.getId(), targetType, targetName, category.getId())
+                    : categoriesRepository.existsByUserIdAndParentCategoryIsNullAndTypeAndNameIgnoreCaseAndIdNotAndDeletedAtIsNull(
+                            user.getId(), targetType, targetName, category.getId());
+
+            if (exists) {
+                throw new CategoryAlreadyExistsException("Category with name '" + targetName + "' already exists");
+            }
+        }
+    }
+
+    private void updateCategoryFields(Categories category, String targetName, CategoryType targetType, Categories newParent, UpdateCategoryRequest request) {
+        if (request.getName() != null && !request.getName().isBlank()) {
+            category.setName(targetName);
+        }
+        category.setType(targetType);
+        category.setParentCategory(newParent);
+
+        if (request.getIcon() != null) {
+            category.setIcon(request.getIcon());
+        }
+
+        if (request.getColor() != null) {
+            category.setColor(request.getColor());
+        }
     }
 
     @Override
