@@ -1,6 +1,7 @@
 package com.khanhpham.financetracker.controller;
 
 import com.khanhpham.financetracker.dto.request.CreateCategoryRequest;
+import com.khanhpham.financetracker.dto.request.UpdateCategoryRequest;
 import com.khanhpham.financetracker.dto.response.CategoryResponse;
 import com.khanhpham.financetracker.model.enums.CategoryType;
 import com.khanhpham.financetracker.service.CategoriesService;
@@ -40,5 +41,16 @@ public class CategoriesController {
                 : SecurityContextHolder.getContext().getAuthentication().getName();
         List<CategoryResponse> categories = categoriesService.getCategories(username, type, tree);
         return ResponseEntity.ok(categories);
+    }
+
+    @PatchMapping("/{id}")
+    public ResponseEntity<CategoryResponse> updateCategory(
+            Authentication authentication,
+            @PathVariable Long id,
+            @Valid @RequestBody UpdateCategoryRequest request) {
+        String username = (authentication != null) ? authentication.getName()
+                : SecurityContextHolder.getContext().getAuthentication().getName();
+        CategoryResponse category = categoriesService.updateCategory(username, id, request);
+        return ResponseEntity.ok(category);
     }
 }
