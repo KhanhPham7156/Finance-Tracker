@@ -234,4 +234,30 @@ public class CategoriesServiceImpl implements CategoriesService {
 
         return CategoryMapper.toCategoryResponse(category, subcategoryResponses.isEmpty() ? null : subcategoryResponses);
     }
+
+    @Override
+    @Transactional
+    public void deleteCategory(String username, Long id) {
+        Users user = usersRepository.findByUsernameAndDeletedAtIsNull(username)
+                .orElseThrow(() -> new UsernameNotFoundException("User not found with username: " + username));
+
+        Categories category = categoriesRepository.findByIdAndUserIdAndDeletedAtIsNull(id, user.getId())
+                .orElseThrow(() -> new CategoryNotFoundException("Category not found with id: " + id));
+
+        if (Boolean.TRUE.equals(category.getIsDefault())) {
+            throw new InvalidCategoryOperationException("Default system categories cannot be deleted");
+        }
+
+        java.time.LocalDateTime now = java.time.LocalDateTime.now();
+        category.setDeletedAt(now);
+        categoriesRepository.save(category);
+
+        List<Categories> subcategories = categoriesRepository.findSubcategories(id);
+        if (!subcategories.isEmpty()) {
+            for (Categories subcategory : subcategories) {
+                subcategory.setDeletedAt(now);
+            }
+            categoriesRepository.saveAll(subcategories);
+        }
+    }
 }

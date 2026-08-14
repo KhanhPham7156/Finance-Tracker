@@ -11,4 +11,5 @@ public interface CategoriesService {
     CategoryResponse createCategory(String username, CreateCategoryRequest request);
     List<CategoryResponse> getCategories(String username, CategoryType type, Boolean tree);
     CategoryResponse updateCategory(String username, Long id, UpdateCategoryRequest request);
+    void deleteCategory(String username, Long id);
 }

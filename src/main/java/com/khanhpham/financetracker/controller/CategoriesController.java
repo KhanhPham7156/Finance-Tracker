@@ -53,4 +53,14 @@ public class CategoriesController {
         CategoryResponse category = categoriesService.updateCategory(username, id, request);
         return ResponseEntity.ok(category);
     }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deleteCategory(
+            Authentication authentication,
+            @PathVariable Long id) {
+        String username = (authentication != null) ? authentication.getName()
+                : SecurityContextHolder.getContext().getAuthentication().getName();
+        categoriesService.deleteCategory(username, id);
+        return ResponseEntity.noContent().build();
+    }
 }
