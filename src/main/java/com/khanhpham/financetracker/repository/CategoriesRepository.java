@@ -41,4 +41,32 @@ public interface CategoriesRepository extends JpaRepository<Categories, Long>, J
 
     @Query("SELECT c FROM Categories c WHERE (c.user.id = :userId OR c.isDefault = true) AND c.type = :type AND c.deletedAt IS NULL ORDER BY c.name ASC")
     List<Categories> findAllAccessibleCategoriesWithType(@Param("userId") Long userId, @Param("type") CategoryType type);
+
+    // Default categories management (Admin)
+    List<Categories> findByIsDefaultTrue();
+
+    List<Categories> findByIsDefaultTrueAndType(CategoryType type);
+
+    List<Categories> findByIsDefaultTrueAndTypeAndDeletedAtIsNull(CategoryType type);
+
+    Optional<Categories> findByIdAndIsDefaultTrue(Long id);
+
+    Optional<Categories> findByIdAndIsDefaultTrueAndDeletedAtIsNull(Long id);
+
+    long countByIsDefaultTrueAndDeletedAtIsNull();
+
+    @Query("SELECT c FROM Categories c WHERE c.parentCategory.id = :parentCategoryId")
+    List<Categories> findAllSubcategoriesByParentId(@Param("parentCategoryId") Long parentCategoryId);
+
+    boolean existsByIsDefaultTrueAndParentCategoryIsNullAndTypeAndNameIgnoreCaseAndDeletedAtIsNull(CategoryType type, String name);
+
+    boolean existsByIsDefaultTrueAndParentCategoryIdAndTypeAndNameIgnoreCaseAndDeletedAtIsNull(Long parentCategoryId, CategoryType type, String name);
+
+    boolean existsByIsDefaultTrueAndParentCategoryIsNullAndTypeAndNameIgnoreCaseAndIdNotAndDeletedAtIsNull(CategoryType type, String name, Long id);
+
+    boolean existsByIsDefaultTrueAndParentCategoryIdAndTypeAndNameIgnoreCaseAndIdNotAndDeletedAtIsNull(Long parentCategoryId, CategoryType type, String name, Long id);
+
+    Optional<Categories> findByIsDefaultTrueAndParentCategoryIsNullAndTypeAndNameIgnoreCaseAndDeletedAtIsNull(CategoryType type, String name);
+
+    Optional<Categories> findByIsDefaultTrueAndParentCategoryIdAndTypeAndNameIgnoreCaseAndDeletedAtIsNull(Long parentCategoryId, CategoryType type, String name);
 }
