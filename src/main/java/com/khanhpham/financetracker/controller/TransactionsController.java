@@ -1,0 +1,33 @@
+package com.khanhpham.financetracker.controller;
+
+import com.khanhpham.financetracker.dto.request.CreateTransactionRequest;
+import com.khanhpham.financetracker.dto.response.TransactionResponse;
+import com.khanhpham.financetracker.service.TransactionsService;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/v1/transactions")
+@RequiredArgsConstructor
+public class TransactionsController {
+
+    private final TransactionsService transactionsService;
+
+    @PostMapping
+    public ResponseEntity<TransactionResponse> createTransaction(
+            Authentication authentication,
+            @Valid @RequestBody CreateTransactionRequest request) {
+        String username = (authentication != null) ? authentication.getName()
+                : SecurityContextHolder.getContext().getAuthentication().getName();
+        TransactionResponse response = transactionsService.createTransaction(username, request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+}
