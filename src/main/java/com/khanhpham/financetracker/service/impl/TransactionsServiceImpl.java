@@ -6,6 +6,7 @@ import com.khanhpham.financetracker.event.TransactionChangedEvent;
 import com.khanhpham.financetracker.exception.AccountNotFoundException;
 import com.khanhpham.financetracker.exception.CategoryNotFoundException;
 import com.khanhpham.financetracker.exception.ReceiptNotFoundException;
+import com.khanhpham.financetracker.exception.TransactionNotFoundException;
 import com.khanhpham.financetracker.exception.UsernameNotFoundException;
 import com.khanhpham.financetracker.model.Accounts;
 import com.khanhpham.financetracker.model.Categories;
@@ -111,5 +112,16 @@ public class TransactionsServiceImpl implements TransactionsService {
         eventPublisher.publishEvent(new TransactionChangedEvent(account.getId()));
 
         return TransactionMapper.toTransactionResponse(savedTransaction);
+    }
+
+    @Override
+    public TransactionResponse getTransactionById(String username, Long id) {
+        Users user = usersRepository.findByUsernameAndDeletedAtIsNull(username)
+                .orElseThrow(() -> new UsernameNotFoundException("User not found with username: " + username));
+
+        Transactions transaction = transactionsRepository.findByIdAndUserIdAndDeletedAtIsNull(id, user.getId())
+                .orElseThrow(() -> new TransactionNotFoundException("Transaction not found with id: " + id));
+
+        return TransactionMapper.toTransactionResponse(transaction);
     }
 }
