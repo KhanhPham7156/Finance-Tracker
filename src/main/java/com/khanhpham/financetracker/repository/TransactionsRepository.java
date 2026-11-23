@@ -1,5 +1,6 @@
 package com.khanhpham.financetracker.repository;
 
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
@@ -23,6 +24,7 @@ public interface TransactionsRepository extends JpaRepository<Transactions, Long
 
     List<Transactions> findByReceiptIdAndDeletedAtIsNull(Long receiptId);
 
+    @EntityGraph(attributePaths = {"user", "account", "category", "receipt"})
     Optional<Transactions> findByIdAndUserIdAndDeletedAtIsNull(Long id, Long userId);
 
     @Query("SELECT COALESCE(SUM(t.amount), 0) FROM Transactions t WHERE t.account.id = :accountId AND t.category.type = :categoryType AND t.deletedAt IS NULL")

@@ -5,4 +5,6 @@ import com.khanhpham.financetracker.dto.response.TransactionResponse;
 
 public interface TransactionsService {
     TransactionResponse createTransaction(String username, CreateTransactionRequest request);
+
+    TransactionResponse getTransactionById(String username, Long id);
 }
