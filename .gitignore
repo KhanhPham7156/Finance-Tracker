@@ -37,6 +37,7 @@ application-local.yaml
 
 ### agents ###
 .agents/
+.worktrees/
 AGENTS.md
 docs/
 production_artifacts/
