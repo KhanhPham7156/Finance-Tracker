@@ -1,6 +1,7 @@
 package com.khanhpham.financetracker.service.impl;
 
 import com.khanhpham.financetracker.dto.request.CreateTransactionRequest;
+import com.khanhpham.financetracker.dto.request.UpdateTransactionRequest;
 import com.khanhpham.financetracker.dto.response.TransactionResponse;
 import com.khanhpham.financetracker.event.TransactionChangedEvent;
 import com.khanhpham.financetracker.exception.AccountNotFoundException;
@@ -24,8 +25,10 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 @Service
 @RequiredArgsConstructor
@@ -123,5 +126,85 @@ public class TransactionsServiceImpl implements TransactionsService {
                 .orElseThrow(() -> new TransactionNotFoundException("Transaction not found with id: " + id));
 
         return TransactionMapper.toTransactionResponse(transaction);
+    }
+
+    @Override
+    @Transactional
+    public TransactionResponse updateTransaction(String username, Long id, UpdateTransactionRequest request) {
+        Users user = usersRepository.findByUsernameAndDeletedAtIsNull(username)
+                .orElseThrow(() -> new UsernameNotFoundException("User not found with username: " + username));
+
+        Transactions transaction = transactionsRepository.findByIdAndUserIdAndDeletedAtIsNull(id, user.getId())
+                .orElseThrow(() -> new TransactionNotFoundException("Transaction not found with id: " + id));
+
+        Accounts existingAccount = transaction.getAccount();
+        if (request.getAccountId() != null && !request.getAccountId().equals(existingAccount.getId())) {
+            throw new IllegalArgumentException("Cannot change account of an existing transaction");
+        }
+
+        if (existingAccount.getDeletedAt() != null || Boolean.FALSE.equals(existingAccount.getIsActive())) {
+            throw new AccountNotFoundException("Account is inactive with id: " + existingAccount.getId());
+        }
+
+        Categories category = categoriesRepository.findByIdAndDeletedAtIsNull(request.getCategoryId())
+                .orElseThrow(() -> new CategoryNotFoundException("Category not found with id: " + request.getCategoryId()));
+
+        boolean isAccessibleCategory = Boolean.TRUE.equals(category.getIsDefault())
+                || (category.getUser() != null && category.getUser().getId().equals(user.getId()));
+        if (!isAccessibleCategory) {
+            throw new CategoryNotFoundException("Category not found with id: " + request.getCategoryId());
+        }
+
+        Receipts receipt = null;
+        if (request.getReceiptId() != null) {
+            receipt = receiptsRepository.findByIdAndUserIdAndDeletedAtIsNull(request.getReceiptId(), user.getId())
+                    .orElseThrow(() -> new ReceiptNotFoundException("Receipt not found with id: " + request.getReceiptId()));
+        }
+
+        String currencyCode = StringUtils.hasText(request.getCurrencyCode())
+                ? request.getCurrencyCode().trim().toUpperCase()
+                : transaction.getCurrencyCode();
+        if (!StringUtils.hasText(currencyCode)) {
+            currencyCode = "VND";
+        }
+
+        LocalDate transactionDate = request.getTransactionDate() != null
+                ? request.getTransactionDate()
+                : transaction.getTransactionDate();
+
+        transaction.setCategory(category);
+        transaction.setReceipt(receipt);
+        transaction.setAmount(request.getAmount());
+        transaction.setCurrencyCode(currencyCode);
+        transaction.setMerchant(trimToNull(request.getMerchant()));
+        transaction.setLocation(trimToNull(request.getLocation()));
+        transaction.setDescription(trimToNull(request.getDescription()));
+        transaction.setTransactionDate(transactionDate);
+
+        Transactions saved = transactionsRepository.saveAndFlush(transaction);
+
+        eventPublisher.publishEvent(new TransactionChangedEvent(existingAccount.getId()));
+
+        return TransactionMapper.toTransactionResponse(saved);
+    }
+
+    @Override
+    @Transactional
+    public void deleteTransaction(String username, Long id) {
+        Users user = usersRepository.findByUsernameAndDeletedAtIsNull(username)
+                .orElseThrow(() -> new UsernameNotFoundException("User not found with username: " + username));
+
+        Transactions transaction = transactionsRepository.findByIdAndUserIdAndDeletedAtIsNull(id, user.getId())
+                .orElseThrow(() -> new TransactionNotFoundException("Transaction not found with id: " + id));
+
+        Long accountId = transaction.getAccount().getId();
+        transaction.setDeletedAt(LocalDateTime.now());
+        transactionsRepository.saveAndFlush(transaction);
+
+        eventPublisher.publishEvent(new TransactionChangedEvent(accountId));
+    }
+
+    private String trimToNull(String value) {
+        return StringUtils.hasText(value) ? value.trim() : null;
     }
 }
