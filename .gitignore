@@ -41,3 +41,4 @@ application-local.yaml
 AGENTS.md
 docs/
 production_artifacts/
+graphify-out/
