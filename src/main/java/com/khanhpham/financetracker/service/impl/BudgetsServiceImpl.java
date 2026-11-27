@@ -1,6 +1,7 @@
 package com.khanhpham.financetracker.service.impl;
 
 import com.khanhpham.financetracker.dto.request.CreateBudgetRequest;
+import com.khanhpham.financetracker.dto.request.UpdateBudgetRequest;
 import com.khanhpham.financetracker.dto.response.BudgetProgressResponse;
 import com.khanhpham.financetracker.dto.response.BudgetResponse;
 import com.khanhpham.financetracker.exception.BudgetAlreadyExistsException;
@@ -55,6 +56,56 @@ public class BudgetsServiceImpl implements BudgetsService {
     @Override
     public BudgetProgressResponse getBudgetProgress(String username, Long budgetId) {
         return getBudgetProgress(username, budgetId, LocalDate.now());
+    }
+
+    @Override
+    @Transactional
+    public BudgetResponse updateBudget(String username, Long budgetId, UpdateBudgetRequest request) {
+        return updateBudget(username, budgetId, request, LocalDate.now());
+    }
+
+    BudgetResponse updateBudget(String username, Long budgetId, UpdateBudgetRequest request, LocalDate referenceDate) {
+        Users user = usersRepository.findByUsernameAndDeletedAtIsNull(username)
+                .orElseThrow(() -> new UsernameNotFoundException("User not found with username: " + username));
+
+        Budgets budget = budgetsRepository.findByIdAndUserIdAndDeletedAtIsNull(budgetId, user.getId())
+                .orElseThrow(() -> new BudgetNotFoundException("Budget not found with id: " + budgetId));
+
+        Categories category = resolveExpenseCategory(request.getCategoryId(), user.getId());
+
+        LocalDate startDate = request.getStartDate() != null ? request.getStartDate() : budget.getStartDate();
+        LocalDate endDate = request.getEndDate() != null ? request.getEndDate() : budget.getEndDate();
+
+        if (endDate.isBefore(startDate)) {
+            throw new IllegalArgumentException("End date must not be before start date");
+        }
+
+        Boolean isActive = request.getIsActive() != null ? request.getIsActive() : budget.getIsActive();
+        Long categoryId = category != null ? category.getId() : null;
+
+        if (Boolean.TRUE.equals(isActive)
+                && budgetsRepository.existsOverlappingActiveBudgetExcludingId(
+                        user.getId(), budget.getId(), categoryId, request.getPeriod(), startDate, endDate)) {
+            throw new BudgetAlreadyExistsException(
+                    "An active budget already exists for the given category, period, and date range");
+        }
+
+        String currencyCode = resolveCurrencyCode(request.getCurrencyCode(), budget.getCurrencyCode());
+
+        budget.setCategory(category);
+        budget.setName(request.getName().trim());
+        budget.setLimitAmount(request.getLimitAmount());
+        budget.setCurrencyCode(currencyCode);
+        budget.setPeriod(request.getPeriod());
+        budget.setStartDate(startDate);
+        budget.setEndDate(endDate);
+        budget.setIsActive(isActive);
+
+        Budgets savedBudget = budgetsRepository.save(budget);
+        log.info("Updated budget id={} for user={} period={}", savedBudget.getId(), username, savedBudget.getPeriod());
+
+        LocalDate effectiveReferenceDate = clampReferenceDate(referenceDate, savedBudget.getStartDate(), savedBudget.getEndDate());
+        return buildBudgetResponse(user.getId(), savedBudget, effectiveReferenceDate);
     }
 
     BudgetProgressResponse getBudgetProgress(String username, Long budgetId, LocalDate referenceDate) {

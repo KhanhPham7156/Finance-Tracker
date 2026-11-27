@@ -1,6 +1,7 @@
 package com.khanhpham.financetracker.service.impl;
 
 import com.khanhpham.financetracker.dto.request.CreateBudgetRequest;
+import com.khanhpham.financetracker.dto.request.UpdateBudgetRequest;
 import com.khanhpham.financetracker.dto.response.BudgetProgressResponse;
 import com.khanhpham.financetracker.dto.response.BudgetResponse;
 import com.khanhpham.financetracker.exception.BudgetAlreadyExistsException;
@@ -605,5 +606,247 @@ class BudgetsServiceImplTest {
         assertThatThrownBy(() -> budgetsService.getBudgetProgress("khanhpham", 999L))
                 .isInstanceOf(BudgetNotFoundException.class)
                 .hasMessageContaining("999");
+    }
+
+    @Test
+    void updateBudget_validRequest_updatesFieldsAndReturnsRecalculatedResponse() {
+        LocalDate referenceDate = LocalDate.of(2026, 11, 25);
+        foodCategory.setUser(user);
+        Budgets existing = Budgets.builder()
+                .id(100L)
+                .user(user)
+                .category(foodCategory)
+                .name("Old Food")
+                .limitAmount(new BigDecimal("1000.00"))
+                .currencyCode("VND")
+                .period(BudgetPeriod.MONTHLY)
+                .startDate(LocalDate.of(2026, 11, 1))
+                .endDate(LocalDate.of(2026, 11, 30))
+                .isActive(true)
+                .build();
+
+        UpdateBudgetRequest request = UpdateBudgetRequest.builder()
+                .categoryId(10L)
+                .name("  Updated Food  ")
+                .limitAmount(new BigDecimal("2500.00"))
+                .currencyCode("usd")
+                .period(BudgetPeriod.MONTHLY)
+                .startDate(LocalDate.of(2026, 11, 1))
+                .endDate(LocalDate.of(2026, 11, 30))
+                .isActive(true)
+                .build();
+
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("khanhpham")).thenReturn(Optional.of(user));
+        when(budgetsRepository.findByIdAndUserIdAndDeletedAtIsNull(100L, 1L)).thenReturn(Optional.of(existing));
+        when(categoriesRepository.findByIdAndDeletedAtIsNull(10L)).thenReturn(Optional.of(foodCategory));
+        when(budgetsRepository.existsOverlappingActiveBudgetExcludingId(
+                1L, 100L, 10L, BudgetPeriod.MONTHLY, LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 30)))
+                .thenReturn(false);
+        when(budgetsRepository.save(any(Budgets.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(transactionsRepository.sumAmountByUserAndOptionalCategoryAndDateBetween(
+                1L, 10L, CategoryType.EXPENSE, LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 30)))
+                .thenReturn(new BigDecimal("500.00"));
+
+        BudgetResponse response = budgetsService.updateBudget("khanhpham", 100L, request, referenceDate);
+
+        assertThat(response.getId()).isEqualTo(100L);
+        assertThat(response.getName()).isEqualTo("Updated Food");
+        assertThat(response.getLimitAmount()).isEqualByComparingTo("2500.00");
+        assertThat(response.getCurrencyCode()).isEqualTo("USD");
+        assertThat(response.getSpentAmount()).isEqualByComparingTo("500.00");
+        assertThat(response.getRemainingAmount()).isEqualByComparingTo("2000.00");
+        assertThat(response.getSpentPercentage()).isEqualByComparingTo("20.00");
+        verify(budgetsRepository).save(existing);
+    }
+
+    @Test
+    void updateBudget_optionalFieldsOmitted_preservesExistingCurrencyDatesAndActiveStatus() {
+        LocalDate referenceDate = LocalDate.of(2026, 11, 25);
+        Budgets existing = Budgets.builder()
+                .id(101L)
+                .user(user)
+                .category(foodCategory)
+                .name("Old Overall")
+                .limitAmount(new BigDecimal("1000.00"))
+                .currencyCode("EUR")
+                .period(BudgetPeriod.MONTHLY)
+                .startDate(LocalDate.of(2026, 11, 1))
+                .endDate(LocalDate.of(2026, 11, 30))
+                .isActive(true)
+                .build();
+
+        UpdateBudgetRequest request = UpdateBudgetRequest.builder()
+                .categoryId(null)
+                .name("Overall Budget")
+                .limitAmount(new BigDecimal("1500.00"))
+                .period(BudgetPeriod.MONTHLY)
+                .build();
+
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("khanhpham")).thenReturn(Optional.of(user));
+        when(budgetsRepository.findByIdAndUserIdAndDeletedAtIsNull(101L, 1L)).thenReturn(Optional.of(existing));
+        when(budgetsRepository.existsOverlappingActiveBudgetExcludingId(
+                1L, 101L, null, BudgetPeriod.MONTHLY, LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 30)))
+                .thenReturn(false);
+        when(budgetsRepository.save(any(Budgets.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(transactionsRepository.sumAmountByUserAndOptionalCategoryAndDateBetween(
+                1L, null, CategoryType.EXPENSE, LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 30)))
+                .thenReturn(BigDecimal.ZERO);
+
+        BudgetResponse response = budgetsService.updateBudget("khanhpham", 101L, request, referenceDate);
+
+        assertThat(response.getCategoryId()).isNull();
+        assertThat(response.getCurrencyCode()).isEqualTo("EUR");
+        assertThat(response.getStartDate()).isEqualTo(LocalDate.of(2026, 11, 1));
+        assertThat(response.getEndDate()).isEqualTo(LocalDate.of(2026, 11, 30));
+        assertThat(response.getIsActive()).isTrue();
+    }
+
+    @Test
+    void updateBudget_deactivatingBudget_skipsOverlapCheck() {
+        LocalDate referenceDate = LocalDate.of(2026, 11, 25);
+        Budgets existing = Budgets.builder()
+                .id(102L)
+                .user(user)
+                .name("Active Budget")
+                .limitAmount(new BigDecimal("1000.00"))
+                .currencyCode("VND")
+                .period(BudgetPeriod.MONTHLY)
+                .startDate(LocalDate.of(2026, 11, 1))
+                .endDate(LocalDate.of(2026, 11, 30))
+                .isActive(true)
+                .build();
+
+        UpdateBudgetRequest request = UpdateBudgetRequest.builder()
+                .name("Paused Budget")
+                .limitAmount(new BigDecimal("800.00"))
+                .period(BudgetPeriod.MONTHLY)
+                .isActive(false)
+                .build();
+
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("khanhpham")).thenReturn(Optional.of(user));
+        when(budgetsRepository.findByIdAndUserIdAndDeletedAtIsNull(102L, 1L)).thenReturn(Optional.of(existing));
+        when(budgetsRepository.save(any(Budgets.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(transactionsRepository.sumAmountByUserAndOptionalCategoryAndDateBetween(
+                1L, null, CategoryType.EXPENSE, LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 30)))
+                .thenReturn(BigDecimal.ZERO);
+
+        BudgetResponse response = budgetsService.updateBudget("khanhpham", 102L, request, referenceDate);
+
+        assertThat(response.getIsActive()).isFalse();
+        verify(budgetsRepository, never()).existsOverlappingActiveBudgetExcludingId(any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void updateBudget_whenBudgetNotFound_throwsBudgetNotFoundException() {
+        UpdateBudgetRequest request = UpdateBudgetRequest.builder()
+                .name("Updated")
+                .limitAmount(new BigDecimal("500.00"))
+                .period(BudgetPeriod.MONTHLY)
+                .build();
+
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("khanhpham")).thenReturn(Optional.of(user));
+        when(budgetsRepository.findByIdAndUserIdAndDeletedAtIsNull(999L, 1L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> budgetsService.updateBudget("khanhpham", 999L, request))
+                .isInstanceOf(BudgetNotFoundException.class);
+        verify(budgetsRepository, never()).save(any());
+    }
+
+    @Test
+    void updateBudget_whenEndDateBeforeStartDate_throwsIllegalArgumentException() {
+        Budgets existing = Budgets.builder()
+                .id(103L)
+                .user(user)
+                .name("Budget")
+                .limitAmount(new BigDecimal("500.00"))
+                .currencyCode("VND")
+                .period(BudgetPeriod.MONTHLY)
+                .startDate(LocalDate.of(2026, 11, 1))
+                .endDate(LocalDate.of(2026, 11, 30))
+                .isActive(true)
+                .build();
+        UpdateBudgetRequest request = UpdateBudgetRequest.builder()
+                .name("Invalid Dates")
+                .limitAmount(new BigDecimal("500.00"))
+                .period(BudgetPeriod.MONTHLY)
+                .startDate(LocalDate.of(2026, 11, 20))
+                .endDate(LocalDate.of(2026, 11, 10))
+                .build();
+
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("khanhpham")).thenReturn(Optional.of(user));
+        when(budgetsRepository.findByIdAndUserIdAndDeletedAtIsNull(103L, 1L)).thenReturn(Optional.of(existing));
+
+        assertThatThrownBy(() -> budgetsService.updateBudget("khanhpham", 103L, request))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("End date");
+        verify(budgetsRepository, never()).save(any());
+    }
+
+    @Test
+    void updateBudget_whenOverlappingOtherActiveBudgetExists_throwsBudgetAlreadyExistsException() {
+        Budgets existing = Budgets.builder()
+                .id(104L)
+                .user(user)
+                .name("Budget")
+                .limitAmount(new BigDecimal("500.00"))
+                .currencyCode("VND")
+                .period(BudgetPeriod.MONTHLY)
+                .startDate(LocalDate.of(2026, 11, 1))
+                .endDate(LocalDate.of(2026, 11, 30))
+                .isActive(true)
+                .build();
+        foodCategory.setIsDefault(true);
+        UpdateBudgetRequest request = UpdateBudgetRequest.builder()
+                .categoryId(10L)
+                .name("Colliding Food")
+                .limitAmount(new BigDecimal("600.00"))
+                .period(BudgetPeriod.MONTHLY)
+                .build();
+
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("khanhpham")).thenReturn(Optional.of(user));
+        when(budgetsRepository.findByIdAndUserIdAndDeletedAtIsNull(104L, 1L)).thenReturn(Optional.of(existing));
+        when(categoriesRepository.findByIdAndDeletedAtIsNull(10L)).thenReturn(Optional.of(foodCategory));
+        when(budgetsRepository.existsOverlappingActiveBudgetExcludingId(
+                1L, 104L, 10L, BudgetPeriod.MONTHLY, LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 30)))
+                .thenReturn(true);
+
+        assertThatThrownBy(() -> budgetsService.updateBudget("khanhpham", 104L, request))
+                .isInstanceOf(BudgetAlreadyExistsException.class);
+        verify(budgetsRepository, never()).save(any());
+    }
+
+    @Test
+    void updateBudget_whenCategoryIsIncome_throwsCategoryTypeMismatchException() {
+        Budgets existing = Budgets.builder()
+                .id(105L)
+                .user(user)
+                .name("Budget")
+                .limitAmount(new BigDecimal("500.00"))
+                .currencyCode("VND")
+                .period(BudgetPeriod.MONTHLY)
+                .startDate(LocalDate.of(2026, 11, 1))
+                .endDate(LocalDate.of(2026, 11, 30))
+                .isActive(true)
+                .build();
+        Categories salaryCategory = Categories.builder()
+                .id(30L)
+                .name("Salary")
+                .type(CategoryType.INCOME)
+                .isDefault(true)
+                .build();
+        UpdateBudgetRequest request = UpdateBudgetRequest.builder()
+                .categoryId(30L)
+                .name("Income Budget")
+                .limitAmount(new BigDecimal("600.00"))
+                .period(BudgetPeriod.MONTHLY)
+                .build();
+
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("khanhpham")).thenReturn(Optional.of(user));
+        when(budgetsRepository.findByIdAndUserIdAndDeletedAtIsNull(105L, 1L)).thenReturn(Optional.of(existing));
+        when(categoriesRepository.findByIdAndDeletedAtIsNull(30L)).thenReturn(Optional.of(salaryCategory));
+
+        assertThatThrownBy(() -> budgetsService.updateBudget("khanhpham", 105L, request))
+                .isInstanceOf(CategoryTypeMismatchException.class);
+        verify(budgetsRepository, never()).save(any());
     }
 }

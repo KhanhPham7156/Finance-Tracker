@@ -1,6 +1,7 @@
 package com.khanhpham.financetracker.controller;
 
 import com.khanhpham.financetracker.dto.request.CreateBudgetRequest;
+import com.khanhpham.financetracker.dto.request.UpdateBudgetRequest;
 import com.khanhpham.financetracker.dto.response.BudgetProgressResponse;
 import com.khanhpham.financetracker.dto.response.BudgetResponse;
 import com.khanhpham.financetracker.service.BudgetsService;
@@ -13,6 +14,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -49,6 +51,16 @@ public class BudgetsController {
         String username = extractUsername(authentication);
         BudgetResponse response = budgetsService.createBudget(username, request);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
+    @PutMapping("/{id}")
+    public ResponseEntity<BudgetResponse> updateBudget(
+            Authentication authentication,
+            @PathVariable Long id,
+            @Valid @RequestBody UpdateBudgetRequest request) {
+        String username = extractUsername(authentication);
+        BudgetResponse response = budgetsService.updateBudget(username, id, request);
+        return ResponseEntity.ok(response);
     }
 
     private String extractUsername(Authentication authentication) {
