@@ -1,17 +1,24 @@
 package com.khanhpham.financetracker.service.impl;
 
+import com.khanhpham.financetracker.dto.request.CreateBudgetRequest;
 import com.khanhpham.financetracker.dto.response.BudgetResponse;
+import com.khanhpham.financetracker.exception.BudgetAlreadyExistsException;
+import com.khanhpham.financetracker.exception.CategoryNotFoundException;
+import com.khanhpham.financetracker.exception.CategoryTypeMismatchException;
 import com.khanhpham.financetracker.exception.UsernameNotFoundException;
 import com.khanhpham.financetracker.model.Budgets;
+import com.khanhpham.financetracker.model.Categories;
 import com.khanhpham.financetracker.model.Users;
 import com.khanhpham.financetracker.model.enums.BudgetPeriod;
 import com.khanhpham.financetracker.model.enums.CategoryType;
 import com.khanhpham.financetracker.repository.BudgetsRepository;
+import com.khanhpham.financetracker.repository.CategoriesRepository;
 import com.khanhpham.financetracker.repository.TransactionsRepository;
 import com.khanhpham.financetracker.repository.UsersRepository;
 import com.khanhpham.financetracker.service.BudgetsService;
 import com.khanhpham.financetracker.util.BudgetMapper;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,6 +28,7 @@ import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -28,11 +36,111 @@ public class BudgetsServiceImpl implements BudgetsService {
 
     private final BudgetsRepository budgetsRepository;
     private final UsersRepository usersRepository;
+    private final CategoriesRepository categoriesRepository;
     private final TransactionsRepository transactionsRepository;
 
     @Override
     public List<BudgetResponse> getActiveBudgets(String username) {
         return getActiveBudgets(username, LocalDate.now());
+    }
+
+    @Override
+    @Transactional
+    public BudgetResponse createBudget(String username, CreateBudgetRequest request) {
+        return createBudget(username, request, LocalDate.now());
+    }
+
+    BudgetResponse createBudget(String username, CreateBudgetRequest request, LocalDate referenceDate) {
+        Users user = usersRepository.findByUsernameAndDeletedAtIsNull(username)
+                .orElseThrow(() -> new UsernameNotFoundException("User not found with username: " + username));
+
+        Categories category = resolveExpenseCategory(request.getCategoryId(), user.getId());
+
+        LocalDate startDate = request.getStartDate() != null ? request.getStartDate() : referenceDate;
+        LocalDate endDate = request.getEndDate() != null
+                ? request.getEndDate()
+                : calculateDefaultEndDate(startDate, request.getPeriod());
+
+        if (endDate.isBefore(startDate)) {
+            throw new IllegalArgumentException("End date must not be before start date");
+        }
+
+        Boolean isActive = request.getIsActive() != null ? request.getIsActive() : Boolean.TRUE;
+        Long categoryId = category != null ? category.getId() : null;
+
+        if (Boolean.TRUE.equals(isActive)
+                && budgetsRepository.existsOverlappingActiveBudget(
+                        user.getId(), categoryId, request.getPeriod(), startDate, endDate)) {
+            throw new BudgetAlreadyExistsException(
+                    "An active budget already exists for the given category, period, and date range");
+        }
+
+        String currencyCode = resolveCurrencyCode(request.getCurrencyCode(), user.getDefaultCurrency());
+
+        Budgets budget = Budgets.builder()
+                .user(user)
+                .category(category)
+                .name(request.getName().trim())
+                .limitAmount(request.getLimitAmount())
+                .currencyCode(currencyCode)
+                .period(request.getPeriod())
+                .startDate(startDate)
+                .endDate(endDate)
+                .isActive(isActive)
+                .build();
+
+        Budgets savedBudget = budgetsRepository.save(budget);
+        log.info("Created budget id={} for user={} period={}", savedBudget.getId(), username, savedBudget.getPeriod());
+
+        LocalDate effectiveReferenceDate = clampReferenceDate(referenceDate, savedBudget.getStartDate(), savedBudget.getEndDate());
+        return buildBudgetResponse(user.getId(), savedBudget, effectiveReferenceDate);
+    }
+
+    private Categories resolveExpenseCategory(Long categoryId, Long userId) {
+        if (categoryId == null) {
+            return null;
+        }
+        Categories category = categoriesRepository.findByIdAndDeletedAtIsNull(categoryId)
+                .orElseThrow(() -> new CategoryNotFoundException("Category not found with id: " + categoryId));
+
+        boolean isAccessible = Boolean.TRUE.equals(category.getIsDefault())
+                || (category.getUser() != null && category.getUser().getId().equals(userId));
+        if (!isAccessible) {
+            throw new CategoryNotFoundException("Category not found with id: " + categoryId);
+        }
+        if (category.getType() != CategoryType.EXPENSE) {
+            throw new CategoryTypeMismatchException("Budgets can only be created for EXPENSE categories");
+        }
+        return category;
+    }
+
+    private LocalDate calculateDefaultEndDate(LocalDate startDate, BudgetPeriod period) {
+        return switch (period) {
+            case DAILY -> startDate;
+            case WEEKLY -> startDate.plusWeeks(1).minusDays(1);
+            case MONTHLY -> startDate.plusMonths(1).minusDays(1);
+            case YEARLY -> startDate.plusYears(1).minusDays(1);
+        };
+    }
+
+    private String resolveCurrencyCode(String requestedCurrency, String userDefaultCurrency) {
+        if (requestedCurrency != null && !requestedCurrency.isBlank()) {
+            return requestedCurrency.trim().toUpperCase();
+        }
+        if (userDefaultCurrency != null && userDefaultCurrency.trim().length() == 3) {
+            return userDefaultCurrency.trim().toUpperCase();
+        }
+        return "VND";
+    }
+
+    private LocalDate clampReferenceDate(LocalDate referenceDate, LocalDate startDate, LocalDate endDate) {
+        if (referenceDate.isBefore(startDate)) {
+            return startDate;
+        }
+        if (referenceDate.isAfter(endDate)) {
+            return endDate;
+        }
+        return referenceDate;
     }
 
     List<BudgetResponse> getActiveBudgets(String username, LocalDate referenceDate) {

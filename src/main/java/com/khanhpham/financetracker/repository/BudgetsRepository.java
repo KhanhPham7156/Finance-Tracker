@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import com.khanhpham.financetracker.model.Budgets;
+import com.khanhpham.financetracker.model.enums.BudgetPeriod;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -24,4 +25,22 @@ public interface BudgetsRepository extends JpaRepository<Budgets, Long>, JpaSpec
     @EntityGraph(attributePaths = {"user", "category"})
     @Query("SELECT b FROM Budgets b WHERE b.user.id = :userId AND b.isActive = true AND b.deletedAt IS NULL AND b.startDate <= :date AND b.endDate >= :date")
     List<Budgets> findActiveBudgetsForDate(@Param("userId") Long userId, @Param("date") LocalDate date);
+
+    @Query("""
+            SELECT COUNT(b) > 0 FROM Budgets b
+            WHERE b.user.id = :userId
+              AND b.isActive = true
+              AND b.deletedAt IS NULL
+              AND b.period = :period
+              AND ((:categoryId IS NULL AND b.category IS NULL) OR (:categoryId IS NOT NULL AND b.category.id = :categoryId))
+              AND b.startDate <= :endDate
+              AND b.endDate >= :startDate
+            """)
+    boolean existsOverlappingActiveBudget(
+            @Param("userId") Long userId,
+            @Param("categoryId") Long categoryId,
+            @Param("period") BudgetPeriod period,
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate
+    );
 }
