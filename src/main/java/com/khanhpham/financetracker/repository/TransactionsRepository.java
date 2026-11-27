@@ -29,4 +29,12 @@ public interface TransactionsRepository extends JpaRepository<Transactions, Long
 
     @Query("SELECT COALESCE(SUM(t.amount), 0) FROM Transactions t WHERE t.account.id = :accountId AND t.category.type = :categoryType AND t.deletedAt IS NULL")
     BigDecimal sumAmountByAccountIdAndCategoryType(@Param("accountId") Long accountId, @Param("categoryType") CategoryType categoryType);
+
+    @Query("SELECT COALESCE(SUM(t.amount), 0) FROM Transactions t WHERE t.user.id = :userId AND (:categoryId IS NULL OR t.category.id = :categoryId) AND t.category.type = :categoryType AND t.transactionDate BETWEEN :startDate AND :endDate AND t.deletedAt IS NULL")
+    BigDecimal sumAmountByUserAndOptionalCategoryAndDateBetween(
+            @Param("userId") Long userId,
+            @Param("categoryId") Long categoryId,
+            @Param("categoryType") CategoryType categoryType,
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate);
 }
