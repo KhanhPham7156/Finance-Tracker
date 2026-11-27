@@ -1,8 +1,10 @@
 package com.khanhpham.financetracker.service.impl;
 
 import com.khanhpham.financetracker.dto.request.CreateBudgetRequest;
+import com.khanhpham.financetracker.dto.response.BudgetProgressResponse;
 import com.khanhpham.financetracker.dto.response.BudgetResponse;
 import com.khanhpham.financetracker.exception.BudgetAlreadyExistsException;
+import com.khanhpham.financetracker.exception.BudgetNotFoundException;
 import com.khanhpham.financetracker.exception.CategoryNotFoundException;
 import com.khanhpham.financetracker.exception.CategoryTypeMismatchException;
 import com.khanhpham.financetracker.exception.UsernameNotFoundException;
@@ -450,5 +452,158 @@ class BudgetsServiceImplTest {
         assertThat(response.getIsActive()).isFalse();
         assertThat(response.getEndDate()).isEqualTo(LocalDate.of(2027, 11, 26));
         verify(budgetsRepository, never()).existsOverlappingActiveBudget(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void getBudgetProgress_activeCategoryBudget_calculatesProgressAndPercentage() {
+        LocalDate referenceDate = LocalDate.of(2026, 11, 25);
+        Budgets budget = Budgets.builder()
+                .id(100L)
+                .user(user)
+                .category(foodCategory)
+                .name("Monthly Food")
+                .limitAmount(new BigDecimal("1000.00"))
+                .currencyCode("VND")
+                .period(BudgetPeriod.MONTHLY)
+                .startDate(LocalDate.of(2026, 1, 1))
+                .endDate(LocalDate.of(2026, 12, 31))
+                .isActive(true)
+                .build();
+
+        LocalDate expectedStart = LocalDate.of(2026, 11, 1);
+        LocalDate expectedEnd = LocalDate.of(2026, 11, 30);
+
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("khanhpham")).thenReturn(Optional.of(user));
+        when(budgetsRepository.findByIdAndUserIdAndDeletedAtIsNull(100L, 1L)).thenReturn(Optional.of(budget));
+        when(transactionsRepository.sumAmountByUserAndOptionalCategoryAndDateBetween(
+                1L, 10L, CategoryType.EXPENSE, expectedStart, expectedEnd))
+                .thenReturn(new BigDecimal("333.33"));
+
+        BudgetProgressResponse progress = budgetsService.getBudgetProgress("khanhpham", 100L, referenceDate);
+
+        assertThat(progress.getBudgetId()).isEqualTo(100L);
+        assertThat(progress.getName()).isEqualTo("Monthly Food");
+        assertThat(progress.getCategoryId()).isEqualTo(10L);
+        assertThat(progress.getCategoryName()).isEqualTo("Food");
+        assertThat(progress.getPeriod()).isEqualTo(BudgetPeriod.MONTHLY);
+        assertThat(progress.getCurrencyCode()).isEqualTo("VND");
+        assertThat(progress.getLimitAmount()).isEqualByComparingTo("1000.00");
+        assertThat(progress.getSpentAmount()).isEqualByComparingTo("333.33");
+        assertThat(progress.getRemainingAmount()).isEqualByComparingTo("666.67");
+        assertThat(progress.getSpentPercentage()).isEqualByComparingTo("33.33");
+        assertThat(progress.getIsOverBudget()).isFalse();
+        assertThat(progress.getIsActive()).isTrue();
+        assertThat(progress.getCurrentPeriodStart()).isEqualTo(expectedStart);
+        assertThat(progress.getCurrentPeriodEnd()).isEqualTo(expectedEnd);
+        assertThat(progress.getDaysRemaining()).isEqualTo(5L);
+    }
+
+    @Test
+    void getBudgetProgress_overallBudgetOverLimit_setsIsOverBudgetTrueAndNegativeRemaining() {
+        LocalDate referenceDate = LocalDate.of(2026, 11, 25);
+        Budgets overallBudget = Budgets.builder()
+                .id(101L)
+                .user(user)
+                .category(null)
+                .name("Weekly Overall")
+                .limitAmount(new BigDecimal("500.00"))
+                .currencyCode("USD")
+                .period(BudgetPeriod.WEEKLY)
+                .startDate(LocalDate.of(2026, 11, 24))
+                .endDate(LocalDate.of(2026, 11, 27))
+                .isActive(true)
+                .build();
+
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("khanhpham")).thenReturn(Optional.of(user));
+        when(budgetsRepository.findByIdAndUserIdAndDeletedAtIsNull(101L, 1L)).thenReturn(Optional.of(overallBudget));
+        when(transactionsRepository.sumAmountByUserAndOptionalCategoryAndDateBetween(
+                1L, null, CategoryType.EXPENSE, LocalDate.of(2026, 11, 24), LocalDate.of(2026, 11, 27)))
+                .thenReturn(new BigDecimal("600.00"));
+
+        BudgetProgressResponse progress = budgetsService.getBudgetProgress("khanhpham", 101L, referenceDate);
+
+        assertThat(progress.getCategoryId()).isNull();
+        assertThat(progress.getCategoryName()).isNull();
+        assertThat(progress.getSpentAmount()).isEqualByComparingTo("600.00");
+        assertThat(progress.getRemainingAmount()).isEqualByComparingTo("-100.00");
+        assertThat(progress.getSpentPercentage()).isEqualByComparingTo("120.00");
+        assertThat(progress.getIsOverBudget()).isTrue();
+        assertThat(progress.getDaysRemaining()).isEqualTo(2L);
+    }
+
+    @Test
+    void getBudgetProgress_exactLimitSpent_isNotOverBudget() {
+        LocalDate referenceDate = LocalDate.of(2026, 11, 25);
+        Budgets budget = Budgets.builder()
+                .id(102L)
+                .user(user)
+                .name("Daily Cap")
+                .limitAmount(new BigDecimal("100.00"))
+                .currencyCode("VND")
+                .period(BudgetPeriod.DAILY)
+                .startDate(LocalDate.of(2026, 11, 1))
+                .endDate(LocalDate.of(2026, 11, 30))
+                .isActive(true)
+                .build();
+
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("khanhpham")).thenReturn(Optional.of(user));
+        when(budgetsRepository.findByIdAndUserIdAndDeletedAtIsNull(102L, 1L)).thenReturn(Optional.of(budget));
+        when(transactionsRepository.sumAmountByUserAndOptionalCategoryAndDateBetween(
+                1L, null, CategoryType.EXPENSE, referenceDate, referenceDate))
+                .thenReturn(new BigDecimal("100.00"));
+
+        BudgetProgressResponse progress = budgetsService.getBudgetProgress("khanhpham", 102L, referenceDate);
+
+        assertThat(progress.getRemainingAmount()).isEqualByComparingTo("0.00");
+        assertThat(progress.getSpentPercentage()).isEqualByComparingTo("100.00");
+        assertThat(progress.getIsOverBudget()).isFalse();
+    }
+
+    @Test
+    void getBudgetProgress_expiredBudget_clampsToEndDateWithZeroDaysRemaining() {
+        LocalDate referenceDate = LocalDate.of(2026, 11, 27);
+        Budgets expiredBudget = Budgets.builder()
+                .id(103L)
+                .user(user)
+                .name("October Budget")
+                .limitAmount(new BigDecimal("2000.00"))
+                .currencyCode("VND")
+                .period(BudgetPeriod.MONTHLY)
+                .startDate(LocalDate.of(2026, 10, 1))
+                .endDate(LocalDate.of(2026, 10, 31))
+                .isActive(false)
+                .build();
+
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("khanhpham")).thenReturn(Optional.of(user));
+        when(budgetsRepository.findByIdAndUserIdAndDeletedAtIsNull(103L, 1L)).thenReturn(Optional.of(expiredBudget));
+        when(transactionsRepository.sumAmountByUserAndOptionalCategoryAndDateBetween(
+                1L, null, CategoryType.EXPENSE, LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 31)))
+                .thenReturn(new BigDecimal("500.00"));
+
+        BudgetProgressResponse progress = budgetsService.getBudgetProgress("khanhpham", 103L, referenceDate);
+
+        assertThat(progress.getCurrentPeriodStart()).isEqualTo(LocalDate.of(2026, 10, 1));
+        assertThat(progress.getCurrentPeriodEnd()).isEqualTo(LocalDate.of(2026, 10, 31));
+        assertThat(progress.getDaysRemaining()).isZero();
+        assertThat(progress.getSpentPercentage()).isEqualByComparingTo("25.00");
+        assertThat(progress.getIsActive()).isFalse();
+    }
+
+    @Test
+    void getBudgetProgress_whenUserNotFound_throwsUsernameNotFoundException() {
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("missing")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> budgetsService.getBudgetProgress("missing", 100L))
+                .isInstanceOf(UsernameNotFoundException.class);
+    }
+
+    @Test
+    void getBudgetProgress_whenBudgetNotFoundOrNotOwned_throwsBudgetNotFoundException() {
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("khanhpham")).thenReturn(Optional.of(user));
+        when(budgetsRepository.findByIdAndUserIdAndDeletedAtIsNull(999L, 1L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> budgetsService.getBudgetProgress("khanhpham", 999L))
+                .isInstanceOf(BudgetNotFoundException.class)
+                .hasMessageContaining("999");
     }
 }

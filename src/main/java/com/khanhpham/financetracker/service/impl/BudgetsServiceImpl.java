@@ -1,8 +1,10 @@
 package com.khanhpham.financetracker.service.impl;
 
 import com.khanhpham.financetracker.dto.request.CreateBudgetRequest;
+import com.khanhpham.financetracker.dto.response.BudgetProgressResponse;
 import com.khanhpham.financetracker.dto.response.BudgetResponse;
 import com.khanhpham.financetracker.exception.BudgetAlreadyExistsException;
+import com.khanhpham.financetracker.exception.BudgetNotFoundException;
 import com.khanhpham.financetracker.exception.CategoryNotFoundException;
 import com.khanhpham.financetracker.exception.CategoryTypeMismatchException;
 import com.khanhpham.financetracker.exception.UsernameNotFoundException;
@@ -48,6 +50,30 @@ public class BudgetsServiceImpl implements BudgetsService {
     @Transactional
     public BudgetResponse createBudget(String username, CreateBudgetRequest request) {
         return createBudget(username, request, LocalDate.now());
+    }
+
+    @Override
+    public BudgetProgressResponse getBudgetProgress(String username, Long budgetId) {
+        return getBudgetProgress(username, budgetId, LocalDate.now());
+    }
+
+    BudgetProgressResponse getBudgetProgress(String username, Long budgetId, LocalDate referenceDate) {
+        Users user = usersRepository.findByUsernameAndDeletedAtIsNull(username)
+                .orElseThrow(() -> new UsernameNotFoundException("User not found with username: " + username));
+
+        Budgets budget = budgetsRepository.findByIdAndUserIdAndDeletedAtIsNull(budgetId, user.getId())
+                .orElseThrow(() -> new BudgetNotFoundException("Budget not found with id: " + budgetId));
+
+        LocalDate effectiveReferenceDate = clampReferenceDate(referenceDate, budget.getStartDate(), budget.getEndDate());
+        BudgetSpendingSnapshot snapshot = calculateSpendingSnapshot(user.getId(), budget, effectiveReferenceDate);
+
+        return BudgetMapper.toBudgetProgressResponse(
+                budget,
+                snapshot.spentAmount(),
+                snapshot.periodStart(),
+                snapshot.periodEnd(),
+                snapshot.daysRemaining()
+        );
     }
 
     BudgetResponse createBudget(String username, CreateBudgetRequest request, LocalDate referenceDate) {
@@ -155,6 +181,17 @@ public class BudgetsServiceImpl implements BudgetsService {
     }
 
     private BudgetResponse buildBudgetResponse(Long userId, Budgets budget, LocalDate referenceDate) {
+        BudgetSpendingSnapshot snapshot = calculateSpendingSnapshot(userId, budget, referenceDate);
+        return BudgetMapper.toBudgetResponse(
+                budget,
+                snapshot.spentAmount(),
+                snapshot.periodStart(),
+                snapshot.periodEnd(),
+                snapshot.daysRemaining()
+        );
+    }
+
+    private BudgetSpendingSnapshot calculateSpendingSnapshot(Long userId, Budgets budget, LocalDate referenceDate) {
         LocalDate[] periodBounds = calculatePeriodBounds(budget.getPeriod(), referenceDate, budget.getStartDate(), budget.getEndDate());
         LocalDate periodStart = periodBounds[0];
         LocalDate periodEnd = periodBounds[1];
@@ -169,8 +206,14 @@ public class BudgetsServiceImpl implements BudgetsService {
         );
 
         long daysRemaining = Math.max(0L, ChronoUnit.DAYS.between(referenceDate, periodEnd));
+        return new BudgetSpendingSnapshot(spentAmount, periodStart, periodEnd, daysRemaining);
+    }
 
-        return BudgetMapper.toBudgetResponse(budget, spentAmount, periodStart, periodEnd, daysRemaining);
+    private record BudgetSpendingSnapshot(
+            BigDecimal spentAmount,
+            LocalDate periodStart,
+            LocalDate periodEnd,
+            long daysRemaining) {
     }
 
     private LocalDate[] calculatePeriodBounds(

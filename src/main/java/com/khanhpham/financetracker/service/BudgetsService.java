@@ -1,6 +1,7 @@
 package com.khanhpham.financetracker.service;
 
 import com.khanhpham.financetracker.dto.request.CreateBudgetRequest;
+import com.khanhpham.financetracker.dto.response.BudgetProgressResponse;
 import com.khanhpham.financetracker.dto.response.BudgetResponse;
 
 import java.util.List;
@@ -9,4 +10,6 @@ public interface BudgetsService {
     List<BudgetResponse> getActiveBudgets(String username);
 
     BudgetResponse createBudget(String username, CreateBudgetRequest request);
+
+    BudgetProgressResponse getBudgetProgress(String username, Long budgetId);
 }

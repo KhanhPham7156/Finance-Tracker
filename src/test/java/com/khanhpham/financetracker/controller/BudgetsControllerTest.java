@@ -2,8 +2,10 @@ package com.khanhpham.financetracker.controller;
 
 import com.khanhpham.financetracker.config.SecurityConfig;
 import com.khanhpham.financetracker.dto.request.CreateBudgetRequest;
+import com.khanhpham.financetracker.dto.response.BudgetProgressResponse;
 import com.khanhpham.financetracker.dto.response.BudgetResponse;
 import com.khanhpham.financetracker.exception.BudgetAlreadyExistsException;
+import com.khanhpham.financetracker.exception.BudgetNotFoundException;
 import com.khanhpham.financetracker.exception.CategoryNotFoundException;
 import com.khanhpham.financetracker.exception.CategoryTypeMismatchException;
 import com.khanhpham.financetracker.model.enums.BudgetPeriod;
@@ -221,5 +223,69 @@ class BudgetsControllerTest {
                         .content(body))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404));
+    }
+
+    @Test
+    void getBudgetProgress_existingBudget_returnsOkWithProgressResponse() throws Exception {
+        BudgetProgressResponse progress = BudgetProgressResponse.builder()
+                .budgetId(10L)
+                .name("Monthly Food")
+                .categoryId(5L)
+                .categoryName("Food")
+                .period(BudgetPeriod.MONTHLY)
+                .currencyCode("VND")
+                .limitAmount(new BigDecimal("1000.00"))
+                .spentAmount(new BigDecimal("250.00"))
+                .remainingAmount(new BigDecimal("750.00"))
+                .spentPercentage(new BigDecimal("25.00"))
+                .isOverBudget(false)
+                .isActive(true)
+                .startDate(LocalDate.of(2026, 1, 1))
+                .endDate(LocalDate.of(2026, 12, 31))
+                .currentPeriodStart(LocalDate.of(2026, 11, 1))
+                .currentPeriodEnd(LocalDate.of(2026, 11, 30))
+                .daysRemaining(5L)
+                .build();
+
+        when(budgetsService.getBudgetProgress("khanhpham", 10L)).thenReturn(progress);
+
+        mockMvc.perform(get("/api/v1/budgets/10/progress")
+                        .principal(new UsernamePasswordAuthenticationToken("khanhpham", null, List.of())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.budgetId").value(10))
+                .andExpect(jsonPath("$.name").value("Monthly Food"))
+                .andExpect(jsonPath("$.categoryId").value(5))
+                .andExpect(jsonPath("$.categoryName").value("Food"))
+                .andExpect(jsonPath("$.period").value("MONTHLY"))
+                .andExpect(jsonPath("$.currencyCode").value("VND"))
+                .andExpect(jsonPath("$.limitAmount").value(1000.00))
+                .andExpect(jsonPath("$.spentAmount").value(250.00))
+                .andExpect(jsonPath("$.remainingAmount").value(750.00))
+                .andExpect(jsonPath("$.spentPercentage").value(25.00))
+                .andExpect(jsonPath("$.isOverBudget").value(false))
+                .andExpect(jsonPath("$.isActive").value(true))
+                .andExpect(jsonPath("$.currentPeriodStart").value("2026-11-01"))
+                .andExpect(jsonPath("$.currentPeriodEnd").value("2026-11-30"))
+                .andExpect(jsonPath("$.daysRemaining").value(5));
+    }
+
+    @Test
+    void getBudgetProgress_notFoundBudget_returnsNotFound() throws Exception {
+        when(budgetsService.getBudgetProgress("khanhpham", 999L))
+                .thenThrow(new BudgetNotFoundException("Budget not found with id: 999"));
+
+        mockMvc.perform(get("/api/v1/budgets/999/progress")
+                        .principal(new UsernamePasswordAuthenticationToken("khanhpham", null, List.of())))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.message").value("Budget not found with id: 999"));
+    }
+
+    @Test
+    void getBudgetProgress_invalidBudgetId_returnsBadRequest() throws Exception {
+        mockMvc.perform(get("/api/v1/budgets/abc/progress")
+                        .principal(new UsernamePasswordAuthenticationToken("khanhpham", null, List.of())))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
     }
 }

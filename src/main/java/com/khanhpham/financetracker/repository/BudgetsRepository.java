@@ -17,6 +17,7 @@ public interface BudgetsRepository extends JpaRepository<Budgets, Long>, JpaSpec
     @Query("SELECT b FROM Budgets b WHERE b.user.id = :userId AND b.isActive = true AND b.deletedAt IS NULL")
     List<Budgets> findActiveBudgetsByUserId(@Param("userId") Long userId);
 
+    @EntityGraph(attributePaths = {"user", "category"})
     Optional<Budgets> findByIdAndUserIdAndDeletedAtIsNull(Long id, Long userId);
 
     @Query("SELECT b FROM Budgets b WHERE b.user.id = :userId AND b.startDate <= :date1 AND b.endDate >= :date2 AND b.deletedAt IS NULL")
