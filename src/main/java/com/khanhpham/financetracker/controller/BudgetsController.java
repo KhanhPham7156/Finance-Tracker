@@ -1,12 +1,17 @@
 package com.khanhpham.financetracker.controller;
 
+import com.khanhpham.financetracker.dto.request.CreateBudgetRequest;
 import com.khanhpham.financetracker.dto.response.BudgetResponse;
 import com.khanhpham.financetracker.service.BudgetsService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -21,9 +26,22 @@ public class BudgetsController {
 
     @GetMapping
     public ResponseEntity<List<BudgetResponse>> getActiveBudgets(Authentication authentication) {
-        String username = (authentication != null) ? authentication.getName()
-                : SecurityContextHolder.getContext().getAuthentication().getName();
+        String username = extractUsername(authentication);
         List<BudgetResponse> responses = budgetsService.getActiveBudgets(username);
         return ResponseEntity.ok(responses);
+    }
+
+    @PostMapping
+    public ResponseEntity<BudgetResponse> createBudget(
+            Authentication authentication,
+            @Valid @RequestBody CreateBudgetRequest request) {
+        String username = extractUsername(authentication);
+        BudgetResponse response = budgetsService.createBudget(username, request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
+    private String extractUsername(Authentication authentication) {
+        return (authentication != null) ? authentication.getName()
+                : SecurityContextHolder.getContext().getAuthentication().getName();
     }
 }

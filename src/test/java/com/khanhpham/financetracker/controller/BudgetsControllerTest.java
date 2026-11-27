@@ -1,7 +1,11 @@
 package com.khanhpham.financetracker.controller;
 
 import com.khanhpham.financetracker.config.SecurityConfig;
+import com.khanhpham.financetracker.dto.request.CreateBudgetRequest;
 import com.khanhpham.financetracker.dto.response.BudgetResponse;
+import com.khanhpham.financetracker.exception.BudgetAlreadyExistsException;
+import com.khanhpham.financetracker.exception.CategoryNotFoundException;
+import com.khanhpham.financetracker.exception.CategoryTypeMismatchException;
 import com.khanhpham.financetracker.model.enums.BudgetPeriod;
 import com.khanhpham.financetracker.security.JwtAuthenticationFilter;
 import com.khanhpham.financetracker.security.RateLimitingFilter;
@@ -12,6 +16,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.FilterType;
+import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -20,8 +25,11 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -78,5 +86,140 @@ class BudgetsControllerTest {
                 .andExpect(jsonPath("$[0].currentPeriodStart").value("2026-11-01"))
                 .andExpect(jsonPath("$[0].currentPeriodEnd").value("2026-11-30"))
                 .andExpect(jsonPath("$[0].daysRemaining").value(5));
+    }
+
+    @Test
+    void createBudget_validRequest_returnsCreatedWithBudgetResponse() throws Exception {
+        BudgetResponse created = BudgetResponse.builder()
+                .id(10L)
+                .userId(1L)
+                .categoryId(5L)
+                .categoryName("Food")
+                .name("Monthly Food")
+                .limitAmount(new BigDecimal("3000000.00"))
+                .spentAmount(BigDecimal.ZERO)
+                .remainingAmount(new BigDecimal("3000000.00"))
+                .spentPercentage(new BigDecimal("0.00"))
+                .currencyCode("VND")
+                .period(BudgetPeriod.MONTHLY)
+                .startDate(LocalDate.of(2026, 11, 1))
+                .endDate(LocalDate.of(2026, 11, 30))
+                .currentPeriodStart(LocalDate.of(2026, 11, 1))
+                .currentPeriodEnd(LocalDate.of(2026, 11, 30))
+                .daysRemaining(3L)
+                .isActive(true)
+                .build();
+
+        when(budgetsService.createBudget(eq("khanhpham"), any(CreateBudgetRequest.class))).thenReturn(created);
+
+        String body = """
+                {
+                  "categoryId": 5,
+                  "name": "Monthly Food",
+                  "limitAmount": 3000000.00,
+                  "currencyCode": "VND",
+                  "period": "MONTHLY",
+                  "startDate": "2026-11-01",
+                  "endDate": "2026-11-30"
+                }
+                """;
+
+        mockMvc.perform(post("/api/v1/budgets")
+                        .principal(new UsernamePasswordAuthenticationToken("khanhpham", null, List.of()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(10))
+                .andExpect(jsonPath("$.name").value("Monthly Food"))
+                .andExpect(jsonPath("$.limitAmount").value(3000000.00))
+                .andExpect(jsonPath("$.period").value("MONTHLY"))
+                .andExpect(jsonPath("$.isActive").value(true));
+    }
+
+    @Test
+    void createBudget_invalidRequestBody_returnsBadRequest() throws Exception {
+        String invalidBody = """
+                {
+                  "name": "",
+                  "limitAmount": 0,
+                  "period": null
+                }
+                """;
+
+        mockMvc.perform(post("/api/v1/budgets")
+                        .principal(new UsernamePasswordAuthenticationToken("khanhpham", null, List.of()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(invalidBody))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.details.name").exists())
+                .andExpect(jsonPath("$.details.limitAmount").exists())
+                .andExpect(jsonPath("$.details.period").exists());
+    }
+
+    @Test
+    void createBudget_overlappingBudget_returnsConflict() throws Exception {
+        when(budgetsService.createBudget(eq("khanhpham"), any(CreateBudgetRequest.class)))
+                .thenThrow(new BudgetAlreadyExistsException("An active budget already exists for this category and period"));
+
+        String body = """
+                {
+                  "categoryId": 5,
+                  "name": "Duplicate Food",
+                  "limitAmount": 1000.00,
+                  "period": "MONTHLY"
+                }
+                """;
+
+        mockMvc.perform(post("/api/v1/budgets")
+                        .principal(new UsernamePasswordAuthenticationToken("khanhpham", null, List.of()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409));
+    }
+
+    @Test
+    void createBudget_incomeCategory_returnsBadRequest() throws Exception {
+        when(budgetsService.createBudget(eq("khanhpham"), any(CreateBudgetRequest.class)))
+                .thenThrow(new CategoryTypeMismatchException("Budgets can only be created for EXPENSE categories"));
+
+        String body = """
+                {
+                  "categoryId": 30,
+                  "name": "Salary Budget",
+                  "limitAmount": 1000.00,
+                  "period": "MONTHLY"
+                }
+                """;
+
+        mockMvc.perform(post("/api/v1/budgets")
+                        .principal(new UsernamePasswordAuthenticationToken("khanhpham", null, List.of()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
+    }
+
+    @Test
+    void createBudget_missingCategory_returnsNotFound() throws Exception {
+        when(budgetsService.createBudget(eq("khanhpham"), any(CreateBudgetRequest.class)))
+                .thenThrow(new CategoryNotFoundException("Category not found with id: 999"));
+
+        String body = """
+                {
+                  "categoryId": 999,
+                  "name": "Missing Category",
+                  "limitAmount": 1000.00,
+                  "period": "DAILY"
+                }
+                """;
+
+        mockMvc.perform(post("/api/v1/budgets")
+                        .principal(new UsernamePasswordAuthenticationToken("khanhpham", null, List.of()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404));
     }
 }

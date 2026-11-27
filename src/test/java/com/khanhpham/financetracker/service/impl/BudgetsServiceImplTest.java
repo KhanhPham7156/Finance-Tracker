@@ -1,6 +1,10 @@
 package com.khanhpham.financetracker.service.impl;
 
+import com.khanhpham.financetracker.dto.request.CreateBudgetRequest;
 import com.khanhpham.financetracker.dto.response.BudgetResponse;
+import com.khanhpham.financetracker.exception.BudgetAlreadyExistsException;
+import com.khanhpham.financetracker.exception.CategoryNotFoundException;
+import com.khanhpham.financetracker.exception.CategoryTypeMismatchException;
 import com.khanhpham.financetracker.exception.UsernameNotFoundException;
 import com.khanhpham.financetracker.model.Budgets;
 import com.khanhpham.financetracker.model.Categories;
@@ -8,11 +12,13 @@ import com.khanhpham.financetracker.model.Users;
 import com.khanhpham.financetracker.model.enums.BudgetPeriod;
 import com.khanhpham.financetracker.model.enums.CategoryType;
 import com.khanhpham.financetracker.repository.BudgetsRepository;
+import com.khanhpham.financetracker.repository.CategoriesRepository;
 import com.khanhpham.financetracker.repository.TransactionsRepository;
 import com.khanhpham.financetracker.repository.UsersRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -24,6 +30,8 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -35,6 +43,9 @@ class BudgetsServiceImplTest {
 
     @Mock
     private UsersRepository usersRepository;
+
+    @Mock
+    private CategoriesRepository categoriesRepository;
 
     @Mock
     private TransactionsRepository transactionsRepository;
@@ -198,5 +209,246 @@ class BudgetsServiceImplTest {
         assertThat(yearly.getSpentPercentage()).isEqualByComparingTo("25.00");
 
         verify(budgetsRepository).findActiveBudgetsForDate(1L, referenceDate);
+    }
+
+    @Test
+    void createBudget_validMonthlyCategoryBudget_savesAndReturnsBudgetResponse() {
+        LocalDate referenceDate = LocalDate.of(2026, 11, 27);
+        foodCategory.setUser(user);
+        CreateBudgetRequest request = CreateBudgetRequest.builder()
+                .categoryId(10L)
+                .name("  Monthly Food  ")
+                .limitAmount(new BigDecimal("3000000.00"))
+                .currencyCode("vnd")
+                .period(BudgetPeriod.MONTHLY)
+                .startDate(LocalDate.of(2026, 11, 1))
+                .endDate(LocalDate.of(2026, 11, 30))
+                .isActive(true)
+                .build();
+
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("khanhpham")).thenReturn(Optional.of(user));
+        when(categoriesRepository.findByIdAndDeletedAtIsNull(10L)).thenReturn(Optional.of(foodCategory));
+        when(budgetsRepository.existsOverlappingActiveBudget(
+                1L, 10L, BudgetPeriod.MONTHLY, LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 30)))
+                .thenReturn(false);
+        when(budgetsRepository.save(any(Budgets.class))).thenAnswer(invocation -> {
+            Budgets toSave = invocation.getArgument(0);
+            toSave.setId(200L);
+            return toSave;
+        });
+        when(transactionsRepository.sumAmountByUserAndOptionalCategoryAndDateBetween(
+                1L, 10L, CategoryType.EXPENSE, LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 30)))
+                .thenReturn(new BigDecimal("500000.00"));
+
+        BudgetResponse response = budgetsService.createBudget("khanhpham", request, referenceDate);
+
+        ArgumentCaptor<Budgets> captor = ArgumentCaptor.forClass(Budgets.class);
+        verify(budgetsRepository).save(captor.capture());
+        Budgets saved = captor.getValue();
+        assertThat(saved.getName()).isEqualTo("Monthly Food");
+        assertThat(saved.getCurrencyCode()).isEqualTo("VND");
+        assertThat(saved.getIsActive()).isTrue();
+
+        assertThat(response.getId()).isEqualTo(200L);
+        assertThat(response.getCategoryId()).isEqualTo(10L);
+        assertThat(response.getCategoryName()).isEqualTo("Food");
+        assertThat(response.getLimitAmount()).isEqualByComparingTo("3000000.00");
+        assertThat(response.getSpentAmount()).isEqualByComparingTo("500000.00");
+        assertThat(response.getRemainingAmount()).isEqualByComparingTo("2500000.00");
+        assertThat(response.getDaysRemaining()).isEqualTo(3L);
+    }
+
+    @Test
+    void createBudget_overallBudgetWithDefaultDatesAndCurrency_derivesEndDatePerPeriod() {
+        LocalDate referenceDate = LocalDate.of(2026, 11, 27);
+        user.setDefaultCurrency("USD");
+        CreateBudgetRequest request = CreateBudgetRequest.builder()
+                .name("Weekly Overall")
+                .limitAmount(new BigDecimal("200.00"))
+                .period(BudgetPeriod.WEEKLY)
+                .build();
+
+        LocalDate expectedEnd = LocalDate.of(2026, 12, 3); // 2026-11-27 + 1 week - 1 day
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("khanhpham")).thenReturn(Optional.of(user));
+        when(budgetsRepository.existsOverlappingActiveBudget(1L, null, BudgetPeriod.WEEKLY, referenceDate, expectedEnd))
+                .thenReturn(false);
+        when(budgetsRepository.save(any(Budgets.class))).thenAnswer(invocation -> {
+            Budgets toSave = invocation.getArgument(0);
+            toSave.setId(201L);
+            return toSave;
+        });
+        when(transactionsRepository.sumAmountByUserAndOptionalCategoryAndDateBetween(
+                1L, null, CategoryType.EXPENSE, LocalDate.of(2026, 11, 27), LocalDate.of(2026, 11, 29)))
+                .thenReturn(BigDecimal.ZERO);
+
+        BudgetResponse response = budgetsService.createBudget("khanhpham", request, referenceDate);
+
+        assertThat(response.getCategoryId()).isNull();
+        assertThat(response.getCurrencyCode()).isEqualTo("USD");
+        assertThat(response.getStartDate()).isEqualTo(referenceDate);
+        assertThat(response.getEndDate()).isEqualTo(expectedEnd);
+        assertThat(response.getIsActive()).isTrue();
+    }
+
+    @Test
+    void createBudget_futureBudget_clampsReferenceDateSoPeriodStartNotAfterPeriodEnd() {
+        LocalDate referenceDate = LocalDate.of(2026, 11, 27);
+        CreateBudgetRequest request = CreateBudgetRequest.builder()
+                .name("Next Month Budget")
+                .limitAmount(new BigDecimal("1000.00"))
+                .period(BudgetPeriod.MONTHLY)
+                .startDate(LocalDate.of(2026, 12, 1))
+                .endDate(LocalDate.of(2026, 12, 31))
+                .build();
+
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("khanhpham")).thenReturn(Optional.of(user));
+        when(budgetsRepository.existsOverlappingActiveBudget(
+                1L, null, BudgetPeriod.MONTHLY, LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31)))
+                .thenReturn(false);
+        when(budgetsRepository.save(any(Budgets.class))).thenAnswer(invocation -> {
+            Budgets toSave = invocation.getArgument(0);
+            toSave.setId(202L);
+            return toSave;
+        });
+        when(transactionsRepository.sumAmountByUserAndOptionalCategoryAndDateBetween(
+                1L, null, CategoryType.EXPENSE, LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31)))
+                .thenReturn(BigDecimal.ZERO);
+
+        BudgetResponse response = budgetsService.createBudget("khanhpham", request, referenceDate);
+
+        assertThat(response.getCurrentPeriodStart()).isEqualTo(LocalDate.of(2026, 12, 1));
+        assertThat(response.getCurrentPeriodEnd()).isEqualTo(LocalDate.of(2026, 12, 31));
+        assertThat(response.getCurrentPeriodStart()).isBeforeOrEqualTo(response.getCurrentPeriodEnd());
+    }
+
+    @Test
+    void createBudget_whenUserNotFound_throwsUsernameNotFoundException() {
+        CreateBudgetRequest request = CreateBudgetRequest.builder()
+                .name("Daily")
+                .limitAmount(new BigDecimal("50.00"))
+                .period(BudgetPeriod.DAILY)
+                .build();
+
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("missing")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> budgetsService.createBudget("missing", request))
+                .isInstanceOf(UsernameNotFoundException.class);
+    }
+
+    @Test
+    void createBudget_whenCategoryOwnedByAnotherUser_throwsCategoryNotFoundException() {
+        Users otherUser = Users.builder().id(99L).username("other").build();
+        Categories privateCategory = Categories.builder()
+                .id(20L)
+                .name("Private")
+                .type(CategoryType.EXPENSE)
+                .isDefault(false)
+                .user(otherUser)
+                .build();
+        CreateBudgetRequest request = CreateBudgetRequest.builder()
+                .categoryId(20L)
+                .name("Other's Food")
+                .limitAmount(new BigDecimal("100.00"))
+                .period(BudgetPeriod.MONTHLY)
+                .build();
+
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("khanhpham")).thenReturn(Optional.of(user));
+        when(categoriesRepository.findByIdAndDeletedAtIsNull(20L)).thenReturn(Optional.of(privateCategory));
+
+        assertThatThrownBy(() -> budgetsService.createBudget("khanhpham", request))
+                .isInstanceOf(CategoryNotFoundException.class);
+        verify(budgetsRepository, never()).save(any());
+    }
+
+    @Test
+    void createBudget_whenCategoryIsIncome_throwsCategoryTypeMismatchException() {
+        Categories salaryCategory = Categories.builder()
+                .id(30L)
+                .name("Salary")
+                .type(CategoryType.INCOME)
+                .isDefault(true)
+                .build();
+        CreateBudgetRequest request = CreateBudgetRequest.builder()
+                .categoryId(30L)
+                .name("Income Budget")
+                .limitAmount(new BigDecimal("1000.00"))
+                .period(BudgetPeriod.MONTHLY)
+                .build();
+
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("khanhpham")).thenReturn(Optional.of(user));
+        when(categoriesRepository.findByIdAndDeletedAtIsNull(30L)).thenReturn(Optional.of(salaryCategory));
+
+        assertThatThrownBy(() -> budgetsService.createBudget("khanhpham", request))
+                .isInstanceOf(CategoryTypeMismatchException.class);
+        verify(budgetsRepository, never()).save(any());
+    }
+
+    @Test
+    void createBudget_whenEndDateBeforeStartDate_throwsIllegalArgumentException() {
+        CreateBudgetRequest request = CreateBudgetRequest.builder()
+                .name("Invalid Dates")
+                .limitAmount(new BigDecimal("100.00"))
+                .period(BudgetPeriod.DAILY)
+                .startDate(LocalDate.of(2026, 11, 20))
+                .endDate(LocalDate.of(2026, 11, 10))
+                .build();
+
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("khanhpham")).thenReturn(Optional.of(user));
+
+        assertThatThrownBy(() -> budgetsService.createBudget("khanhpham", request))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("End date");
+        verify(budgetsRepository, never()).save(any());
+    }
+
+    @Test
+    void createBudget_whenOverlappingActiveBudgetExists_throwsBudgetAlreadyExistsException() {
+        LocalDate start = LocalDate.of(2026, 11, 1);
+        LocalDate end = LocalDate.of(2026, 11, 30);
+        foodCategory.setIsDefault(true);
+        CreateBudgetRequest request = CreateBudgetRequest.builder()
+                .categoryId(10L)
+                .name("Duplicate Food")
+                .limitAmount(new BigDecimal("500.00"))
+                .period(BudgetPeriod.MONTHLY)
+                .startDate(start)
+                .endDate(end)
+                .build();
+
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("khanhpham")).thenReturn(Optional.of(user));
+        when(categoriesRepository.findByIdAndDeletedAtIsNull(10L)).thenReturn(Optional.of(foodCategory));
+        when(budgetsRepository.existsOverlappingActiveBudget(1L, 10L, BudgetPeriod.MONTHLY, start, end))
+                .thenReturn(true);
+
+        assertThatThrownBy(() -> budgetsService.createBudget("khanhpham", request))
+                .isInstanceOf(BudgetAlreadyExistsException.class);
+        verify(budgetsRepository, never()).save(any());
+    }
+
+    @Test
+    void createBudget_whenInactiveBudget_skipsOverlapCheckAndSaves() {
+        LocalDate referenceDate = LocalDate.of(2026, 11, 27);
+        CreateBudgetRequest request = CreateBudgetRequest.builder()
+                .name("Draft Yearly")
+                .limitAmount(new BigDecimal("12000.00"))
+                .period(BudgetPeriod.YEARLY)
+                .isActive(false)
+                .build();
+
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("khanhpham")).thenReturn(Optional.of(user));
+        when(budgetsRepository.save(any(Budgets.class))).thenAnswer(invocation -> {
+            Budgets toSave = invocation.getArgument(0);
+            toSave.setId(203L);
+            return toSave;
+        });
+        when(transactionsRepository.sumAmountByUserAndOptionalCategoryAndDateBetween(
+                1L, null, CategoryType.EXPENSE, LocalDate.of(2026, 11, 27), LocalDate.of(2026, 12, 31)))
+                .thenReturn(BigDecimal.ZERO);
+
+        BudgetResponse response = budgetsService.createBudget("khanhpham", request, referenceDate);
+
+        assertThat(response.getIsActive()).isFalse();
+        assertThat(response.getEndDate()).isEqualTo(LocalDate.of(2027, 11, 26));
+        verify(budgetsRepository, never()).existsOverlappingActiveBudget(any(), any(), any(), any(), any());
     }
 }
