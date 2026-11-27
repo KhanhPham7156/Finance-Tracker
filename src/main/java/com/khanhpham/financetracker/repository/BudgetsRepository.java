@@ -1,5 +1,6 @@
 package com.khanhpham.financetracker.repository;
 
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
@@ -19,4 +20,8 @@ public interface BudgetsRepository extends JpaRepository<Budgets, Long>, JpaSpec
 
     @Query("SELECT b FROM Budgets b WHERE b.user.id = :userId AND b.startDate <= :date1 AND b.endDate >= :date2 AND b.deletedAt IS NULL")
     List<Budgets> findActiveBudgets(@Param("userId") Long userId, @Param("date1") LocalDate date1, @Param("date2") LocalDate date2);
+
+    @EntityGraph(attributePaths = {"user", "category"})
+    @Query("SELECT b FROM Budgets b WHERE b.user.id = :userId AND b.isActive = true AND b.deletedAt IS NULL AND b.startDate <= :date AND b.endDate >= :date")
+    List<Budgets> findActiveBudgetsForDate(@Param("userId") Long userId, @Param("date") LocalDate date);
 }

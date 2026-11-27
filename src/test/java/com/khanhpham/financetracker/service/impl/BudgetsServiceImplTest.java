@@ -1,0 +1,202 @@
+package com.khanhpham.financetracker.service.impl;
+
+import com.khanhpham.financetracker.dto.response.BudgetResponse;
+import com.khanhpham.financetracker.exception.UsernameNotFoundException;
+import com.khanhpham.financetracker.model.Budgets;
+import com.khanhpham.financetracker.model.Categories;
+import com.khanhpham.financetracker.model.Users;
+import com.khanhpham.financetracker.model.enums.BudgetPeriod;
+import com.khanhpham.financetracker.model.enums.CategoryType;
+import com.khanhpham.financetracker.repository.BudgetsRepository;
+import com.khanhpham.financetracker.repository.TransactionsRepository;
+import com.khanhpham.financetracker.repository.UsersRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class BudgetsServiceImplTest {
+
+    @Mock
+    private BudgetsRepository budgetsRepository;
+
+    @Mock
+    private UsersRepository usersRepository;
+
+    @Mock
+    private TransactionsRepository transactionsRepository;
+
+    @InjectMocks
+    private BudgetsServiceImpl budgetsService;
+
+    private Users user;
+    private Categories foodCategory;
+
+    @BeforeEach
+    void setUp() {
+        user = Users.builder()
+                .id(1L)
+                .username("khanhpham")
+                .build();
+
+        foodCategory = Categories.builder()
+                .id(10L)
+                .name("Food")
+                .type(CategoryType.EXPENSE)
+                .build();
+    }
+
+    @Test
+    void getActiveBudgets_whenUserNotFound_throwsUsernameNotFoundException() {
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("missing")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> budgetsService.getActiveBudgets("missing"))
+                .isInstanceOf(UsernameNotFoundException.class);
+    }
+
+    @Test
+    void getActiveBudgets_monthlyBudget_calculatesMonthPeriodAndSpending() {
+        LocalDate referenceDate = LocalDate.of(2026, 11, 25);
+        Budgets monthlyBudget = Budgets.builder()
+                .id(100L)
+                .user(user)
+                .category(foodCategory)
+                .name("Monthly Food")
+                .limitAmount(new BigDecimal("1000.00"))
+                .currencyCode("VND")
+                .period(BudgetPeriod.MONTHLY)
+                .startDate(LocalDate.of(2026, 1, 1))
+                .endDate(LocalDate.of(2026, 12, 31))
+                .isActive(true)
+                .build();
+
+        LocalDate expectedPeriodStart = LocalDate.of(2026, 11, 1);
+        LocalDate expectedPeriodEnd = LocalDate.of(2026, 11, 30);
+
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("khanhpham")).thenReturn(Optional.of(user));
+        when(budgetsRepository.findActiveBudgetsForDate(1L, referenceDate)).thenReturn(List.of(monthlyBudget));
+        when(transactionsRepository.sumAmountByUserAndOptionalCategoryAndDateBetween(
+                1L, 10L, CategoryType.EXPENSE, expectedPeriodStart, expectedPeriodEnd))
+                .thenReturn(new BigDecimal("250.00"));
+
+        List<BudgetResponse> result = budgetsService.getActiveBudgets("khanhpham", referenceDate);
+
+        assertThat(result).hasSize(1);
+        BudgetResponse response = result.get(0);
+        assertThat(response.getId()).isEqualTo(100L);
+        assertThat(response.getCategoryId()).isEqualTo(10L);
+        assertThat(response.getCategoryName()).isEqualTo("Food");
+        assertThat(response.getCurrentPeriodStart()).isEqualTo(expectedPeriodStart);
+        assertThat(response.getCurrentPeriodEnd()).isEqualTo(expectedPeriodEnd);
+        assertThat(response.getDaysRemaining()).isEqualTo(5L);
+        assertThat(response.getSpentAmount()).isEqualByComparingTo("250.00");
+        assertThat(response.getRemainingAmount()).isEqualByComparingTo("750.00");
+        assertThat(response.getSpentPercentage()).isEqualByComparingTo("25.00");
+    }
+
+    @Test
+    void getActiveBudgets_weeklyBudgetClampedToStartAndEndDates_calculatesClampedWindow() {
+        // 2026-11-25 is Wednesday; ISO week is 2026-11-23 (Mon) to 2026-11-29 (Sun)
+        LocalDate referenceDate = LocalDate.of(2026, 11, 25);
+        Budgets weeklyBudget = Budgets.builder()
+                .id(101L)
+                .user(user)
+                .category(null) // overall budget
+                .name("Short Weekly")
+                .limitAmount(new BigDecimal("500.00"))
+                .currencyCode("VND")
+                .period(BudgetPeriod.WEEKLY)
+                .startDate(LocalDate.of(2026, 11, 24))
+                .endDate(LocalDate.of(2026, 11, 27))
+                .isActive(true)
+                .build();
+
+        LocalDate expectedPeriodStart = LocalDate.of(2026, 11, 24);
+        LocalDate expectedPeriodEnd = LocalDate.of(2026, 11, 27);
+
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("khanhpham")).thenReturn(Optional.of(user));
+        when(budgetsRepository.findActiveBudgetsForDate(1L, referenceDate)).thenReturn(List.of(weeklyBudget));
+        when(transactionsRepository.sumAmountByUserAndOptionalCategoryAndDateBetween(
+                1L, null, CategoryType.EXPENSE, expectedPeriodStart, expectedPeriodEnd))
+                .thenReturn(new BigDecimal("600.00"));
+
+        List<BudgetResponse> result = budgetsService.getActiveBudgets("khanhpham", referenceDate);
+
+        assertThat(result).hasSize(1);
+        BudgetResponse response = result.get(0);
+        assertThat(response.getCategoryId()).isNull();
+        assertThat(response.getCategoryName()).isNull();
+        assertThat(response.getCurrentPeriodStart()).isEqualTo(expectedPeriodStart);
+        assertThat(response.getCurrentPeriodEnd()).isEqualTo(expectedPeriodEnd);
+        assertThat(response.getDaysRemaining()).isEqualTo(2L);
+        assertThat(response.getSpentAmount()).isEqualByComparingTo("600.00");
+        assertThat(response.getRemainingAmount()).isEqualByComparingTo("-100.00");
+        assertThat(response.getSpentPercentage()).isEqualByComparingTo("120.00");
+    }
+
+    @Test
+    void getActiveBudgets_dailyAndYearlyPeriods_calculatesCorrectWindows() {
+        LocalDate referenceDate = LocalDate.of(2026, 11, 25);
+        Budgets dailyBudget = Budgets.builder()
+                .id(102L)
+                .user(user)
+                .name("Daily Coffee")
+                .limitAmount(BigDecimal.ZERO)
+                .currencyCode("VND")
+                .period(BudgetPeriod.DAILY)
+                .startDate(LocalDate.of(2026, 11, 1))
+                .endDate(LocalDate.of(2026, 11, 30))
+                .isActive(true)
+                .build();
+        Budgets yearlyBudget = Budgets.builder()
+                .id(103L)
+                .user(user)
+                .name("Yearly Travel")
+                .limitAmount(new BigDecimal("12000.00"))
+                .currencyCode("VND")
+                .period(BudgetPeriod.YEARLY)
+                .startDate(LocalDate.of(2026, 1, 1))
+                .endDate(LocalDate.of(2026, 12, 31))
+                .isActive(true)
+                .build();
+
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("khanhpham")).thenReturn(Optional.of(user));
+        when(budgetsRepository.findActiveBudgetsForDate(1L, referenceDate)).thenReturn(List.of(dailyBudget, yearlyBudget));
+        when(transactionsRepository.sumAmountByUserAndOptionalCategoryAndDateBetween(
+                1L, null, CategoryType.EXPENSE, referenceDate, referenceDate))
+                .thenReturn(BigDecimal.ZERO);
+        when(transactionsRepository.sumAmountByUserAndOptionalCategoryAndDateBetween(
+                1L, null, CategoryType.EXPENSE, LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31)))
+                .thenReturn(new BigDecimal("3000.00"));
+
+        List<BudgetResponse> result = budgetsService.getActiveBudgets("khanhpham", referenceDate);
+
+        assertThat(result).hasSize(2);
+        BudgetResponse daily = result.get(0);
+        assertThat(daily.getCurrentPeriodStart()).isEqualTo(referenceDate);
+        assertThat(daily.getCurrentPeriodEnd()).isEqualTo(referenceDate);
+        assertThat(daily.getDaysRemaining()).isZero();
+        assertThat(daily.getSpentPercentage()).isEqualByComparingTo("0");
+
+        BudgetResponse yearly = result.get(1);
+        assertThat(yearly.getCurrentPeriodStart()).isEqualTo(LocalDate.of(2026, 1, 1));
+        assertThat(yearly.getCurrentPeriodEnd()).isEqualTo(LocalDate.of(2026, 12, 31));
+        assertThat(yearly.getDaysRemaining()).isEqualTo(36L);
+        assertThat(yearly.getSpentPercentage()).isEqualByComparingTo("25.00");
+
+        verify(budgetsRepository).findActiveBudgetsForDate(1L, referenceDate);
+    }
+}
