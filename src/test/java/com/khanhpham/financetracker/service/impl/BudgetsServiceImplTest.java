@@ -849,4 +849,48 @@ class BudgetsServiceImplTest {
                 .isInstanceOf(CategoryTypeMismatchException.class);
         verify(budgetsRepository, never()).save(any());
     }
+
+    @Test
+    void deleteBudget_existingOwnedBudget_softDeletesAndDeactivates() {
+        Budgets existing = Budgets.builder()
+                .id(106L)
+                .user(user)
+                .name("Monthly Food")
+                .limitAmount(new BigDecimal("1000.00"))
+                .currencyCode("VND")
+                .period(BudgetPeriod.MONTHLY)
+                .startDate(LocalDate.of(2026, 11, 1))
+                .endDate(LocalDate.of(2026, 11, 30))
+                .isActive(true)
+                .build();
+
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("khanhpham")).thenReturn(Optional.of(user));
+        when(budgetsRepository.findByIdAndUserIdAndDeletedAtIsNull(106L, 1L)).thenReturn(Optional.of(existing));
+
+        budgetsService.deleteBudget("khanhpham", 106L);
+
+        assertThat(existing.getDeletedAt()).isNotNull();
+        assertThat(existing.getIsActive()).isFalse();
+        verify(budgetsRepository).save(existing);
+    }
+
+    @Test
+    void deleteBudget_whenUserNotFound_throwsUsernameNotFoundException() {
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("missing")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> budgetsService.deleteBudget("missing", 106L))
+                .isInstanceOf(UsernameNotFoundException.class);
+        verify(budgetsRepository, never()).save(any());
+    }
+
+    @Test
+    void deleteBudget_whenBudgetNotFoundOrNotOwned_throwsBudgetNotFoundException() {
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("khanhpham")).thenReturn(Optional.of(user));
+        when(budgetsRepository.findByIdAndUserIdAndDeletedAtIsNull(999L, 1L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> budgetsService.deleteBudget("khanhpham", 999L))
+                .isInstanceOf(BudgetNotFoundException.class)
+                .hasMessageContaining("999");
+        verify(budgetsRepository, never()).save(any());
+    }
 }
