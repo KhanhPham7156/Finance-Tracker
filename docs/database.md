@@ -1,0 +1,31 @@
+# Database Schema & Conventions
+
+## Conventions
+
+- **Table names:** plural, snake_case (`users`, `accounts`, `categories`, `transactions`, `budgets`, `receipts`, `refresh_tokens`).
+- **Column names:** snake_case (`created_at`, `updated_at`, `deleted_at`, `parent_category_id`).
+- **Timestamps:** Every table has `created_at` / `updated_at` (`LocalDateTime`, mapped via `@CreationTimestamp` / `@UpdateTimestamp`). Soft-deleted tables include `deleted_at`.
+- **Primary keys:** `IDENTITY` generation strategy (`Long` / `BIGINT`).
+- **Money columns:** `NUMERIC(15, 2)` or `DECIMAL` in Postgres, mapped to `BigDecimal` in Java — never `FLOAT`/`DOUBLE`.
+
+## Table Summary
+
+| Table | Entity | Key Features & Relationships |
+|---|---|---|
+| `users` | `Users` | Account/auth credentials (`username`, `email`, `password_hash`, `role`). |
+| `accounts` | `Accounts` | Financial accounts (`name`, `type`, `initial_balance`, `current_balance`, `currency_code`, `is_active`, `deleted_at`). FK to `users`. |
+| `categories` | `Categories` | Spending/income categories. Supports system defaults (`is_default = true`) & user custom categories. Self-referencing FK `parent_category_id` for tree hierarchy. |
+| `transactions` | `Transactions` | Individual income/expense records. Linked to `accounts`, `categories`, and `users`. |
+| `budgets` | `Budgets` | Category spending limits and active period status. Linked to `categories` and `users`. |
+| `receipts` | `Receipts` | Receipt images and OCR metadata. Linked to `transactions`. |
+| `refresh_tokens` | `RefreshTokens` | JWT Refresh token store (`token`, `expiry_date`, `revoked`). Linked to `users`. |
+
+## Key Relationships & Constraints
+
+- **Soft Delete:** `users`, `accounts`, `categories`, `transactions`, and `budgets` use `deleted_at IS NULL` for active queries instead of hard deletion.
+- **Hierarchy:** `categories.parent_category_id` self-references `categories.id` to build subcategories tree.
+- **Denormalization:** `accounts.current_balance` is automatically recalculated upon transaction create/update/delete via Spring domain events (`TransactionChangedEvent` → `AccountBalanceEventListener`).
+
+## Migrations Rule
+
+- Never modify an already-applied DB migration — always add a new migration script when modifying database structure.

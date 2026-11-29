@@ -36,10 +36,8 @@ build/
 application-local.yaml
 
 ### agents ###
-.agents/
 .worktrees/
-AGENTS.md
-docs/
+docs/superpowers
 production_artifacts/
 graphify-out/
 
