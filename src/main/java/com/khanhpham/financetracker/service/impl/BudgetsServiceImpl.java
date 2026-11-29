@@ -28,6 +28,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 
@@ -62,6 +63,21 @@ public class BudgetsServiceImpl implements BudgetsService {
     @Transactional
     public BudgetResponse updateBudget(String username, Long budgetId, UpdateBudgetRequest request) {
         return updateBudget(username, budgetId, request, LocalDate.now());
+    }
+
+    @Override
+    @Transactional
+    public void deleteBudget(String username, Long budgetId) {
+        Users user = usersRepository.findByUsernameAndDeletedAtIsNull(username)
+                .orElseThrow(() -> new UsernameNotFoundException("User not found with username: " + username));
+
+        Budgets budget = budgetsRepository.findByIdAndUserIdAndDeletedAtIsNull(budgetId, user.getId())
+                .orElseThrow(() -> new BudgetNotFoundException("Budget not found with id: " + budgetId));
+
+        budget.setDeletedAt(LocalDateTime.now());
+        budget.setIsActive(false);
+        budgetsRepository.save(budget);
+        log.info("Soft deleted budget id={} for user={}", budget.getId(), username);
     }
 
     BudgetResponse updateBudget(String username, Long budgetId, UpdateBudgetRequest request, LocalDate referenceDate) {

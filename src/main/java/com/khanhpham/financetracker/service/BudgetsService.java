@@ -15,4 +15,6 @@ public interface BudgetsService {
     BudgetProgressResponse getBudgetProgress(String username, Long budgetId);
 
     BudgetResponse updateBudget(String username, Long budgetId, UpdateBudgetRequest request);
+
+    void deleteBudget(String username, Long budgetId);
 }
