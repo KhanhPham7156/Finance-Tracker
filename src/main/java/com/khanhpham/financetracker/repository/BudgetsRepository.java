@@ -44,4 +44,24 @@ public interface BudgetsRepository extends JpaRepository<Budgets, Long>, JpaSpec
             @Param("startDate") LocalDate startDate,
             @Param("endDate") LocalDate endDate
     );
+
+    @Query("""
+            SELECT COUNT(b) > 0 FROM Budgets b
+            WHERE b.user.id = :userId
+              AND b.id <> :excludeBudgetId
+              AND b.isActive = true
+              AND b.deletedAt IS NULL
+              AND b.period = :period
+              AND ((:categoryId IS NULL AND b.category IS NULL) OR (:categoryId IS NOT NULL AND b.category.id = :categoryId))
+              AND b.startDate <= :endDate
+              AND b.endDate >= :startDate
+            """)
+    boolean existsOverlappingActiveBudgetExcludingId(
+            @Param("userId") Long userId,
+            @Param("excludeBudgetId") Long excludeBudgetId,
+            @Param("categoryId") Long categoryId,
+            @Param("period") BudgetPeriod period,
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate
+    );
 }
