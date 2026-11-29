@@ -19,7 +19,7 @@ services:
 
   app:
     build:
-      context: .
+      context: ./backend
       dockerfile: Dockerfile
     container_name: finance-tracker-app
     restart: unless-stopped

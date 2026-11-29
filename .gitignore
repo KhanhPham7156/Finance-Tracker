@@ -1,6 +1,6 @@
 target/
 .env
-.mvn/wrapper/maven-wrapper.jar
+**/.mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/
 !**/src/test/**/target/
 
@@ -42,3 +42,12 @@ AGENTS.md
 docs/
 production_artifacts/
 graphify-out/
+
+### Frontend ###
+node_modules/
+dist/
+.next/
+out/
+.vite/
+.turbo/
+*.local
