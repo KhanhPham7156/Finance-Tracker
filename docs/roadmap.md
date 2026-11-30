@@ -8,8 +8,8 @@ Single-source-of-truth roadmap for the monorepo (`backend/` Spring Boot 4.x + `f
 
 ## Current Status
 
-- ✅ **Done:** Auth & Sessions, User Profile, RBAC & Rate Limiting, Accounts CRUD, Categories CRUD & Tree, Transactions Full CRUD + Filter/Search/Pagination, Budgets CRUD & Progress, Event-driven Balance Sync, `frontend/` scaffold.
-- 🔄 **Next Up:** Web Frontend UI wiring (Auth → Accounts/Categories → Transactions → Budgets → Dashboard), Dashboard Analytics API (`/api/v1/analytics`), Budget Threshold Alerts (`80%` / `100%`).
+- ✅ **Done:** Auth & Sessions, User Profile, RBAC & Rate Limiting, Accounts CRUD, Categories CRUD & Tree, Transactions Full CRUD + Filter/Search/Pagination, Budgets CRUD, Progress & Alerts, Event-driven Balance Sync, `frontend/` scaffold.
+- 🔄 **Next Up:** Web Frontend UI wiring (Auth → Accounts/Categories → Transactions → Budgets → Dashboard), Dashboard Analytics API (`/api/v1/analytics`).
 - ⏳ **Later:** Hardening (Redis, CI/CD, Observability), Receipt Upload & OCR, Automation/AI, Mobile App (Expo).
 
 ---
@@ -45,7 +45,7 @@ Single-source-of-truth roadmap for the monorepo (`backend/` Spring Boot 4.x + `f
 ## Phase 4 — Budgets & Alerts (Core)
 - [x] Budgets full CRUD (`DAILY`, `WEEKLY`, `MONTHLY`, `YEARLY`), duplicate active budget guard
 - [x] Budget progress calculation (`GET /api/v1/budgets/{id}/progress`: spent, remaining, `%`, days left)
-- [ ] Budget threshold alerts (`>= 80%` warning, `> 100%` exceeded — evaluated on transaction changes + `GET /api/v1/budgets/alerts`)
+- [x] Budget threshold alerts (`>= 80%` warning, `> 100%` exceeded via `GET /api/v1/budgets/alerts`)
 
 ---
 
@@ -68,7 +68,7 @@ Single-source-of-truth roadmap for the monorepo (`backend/` Spring Boot 4.x + `f
 
 ## Phase 6 — Hardening, Caching & DevOps
 - [x] `backend/Dockerfile` (multi-stage Temurin 21) & local `docker-compose.yml` (`postgres` + `app`)
-- [x] Backend test base (JUnit 5 + Mockito — 92 tests passing for Transactions, Budgets, Balance sync)
+- [x] Backend test base (JUnit 5 + Mockito — 300 active tests passing across Auth, Users, Accounts, Categories, Transactions, Budgets, Admin & Balance sync)
 - [ ] Frontend `Dockerfile` (Nginx) + full-stack `docker-compose.yml`
 - [ ] Unit & integration tests expansion (Testcontainers for PostgreSQL)
 - [ ] Redis caching (dashboard summary, category tree) & distributed rate limiting / lock

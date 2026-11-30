@@ -95,7 +95,7 @@ Base URL: `/api/v1` — Organized by phase to align 1:1 with [`docs/roadmap.md`]
 | GET | `/api/v1/budgets/{id}/progress` | Get budget spending progress (`spent`, `remaining`, `%`, days left) | ✅ Implemented |
 | PUT | `/api/v1/budgets/{id}` | Update budget limit | ✅ Implemented |
 | DELETE | `/api/v1/budgets/{id}` | Soft delete budget limit | ✅ Implemented |
-| GET | `/api/v1/budgets/alerts` | Get threshold & overspending alerts (`>= 80%` warning, `> 100%` exceeded) | ⏳ Planned |
+| GET | `/api/v1/budgets/alerts` | Get threshold & overspending alerts (`>= 80%` warning, `> 100%` exceeded) | ✅ Implemented |
 
 ---
 

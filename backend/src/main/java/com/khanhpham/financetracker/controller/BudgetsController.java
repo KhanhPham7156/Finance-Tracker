@@ -2,6 +2,7 @@ package com.khanhpham.financetracker.controller;
 
 import com.khanhpham.financetracker.dto.request.CreateBudgetRequest;
 import com.khanhpham.financetracker.dto.request.UpdateBudgetRequest;
+import com.khanhpham.financetracker.dto.response.BudgetAlertResponse;
 import com.khanhpham.financetracker.dto.response.BudgetProgressResponse;
 import com.khanhpham.financetracker.dto.response.BudgetResponse;
 import com.khanhpham.financetracker.service.BudgetsService;
@@ -33,6 +34,13 @@ public class BudgetsController {
     public ResponseEntity<List<BudgetResponse>> getActiveBudgets(Authentication authentication) {
         String username = extractUsername(authentication);
         List<BudgetResponse> responses = budgetsService.getActiveBudgets(username);
+        return ResponseEntity.ok(responses);
+    }
+
+    @GetMapping("/alerts")
+    public ResponseEntity<List<BudgetAlertResponse>> getBudgetAlerts(Authentication authentication) {
+        String username = extractUsername(authentication);
+        List<BudgetAlertResponse> responses = budgetsService.getBudgetAlerts(username);
         return ResponseEntity.ok(responses);
     }
 

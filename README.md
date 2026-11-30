@@ -12,7 +12,7 @@ Track financial accounts, categorize income and expenses, monitor budgets in rea
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?style=flat-square)](https://www.typescriptlang.org/)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?style=flat-square)](https://www.postgresql.org/)
 [![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?style=flat-square)](https://www.docker.com/)
-[![Tests](https://img.shields.io/badge/Backend_Tests-292_Passing-2EA44F?style=flat-square)](#testing)
+[![Tests](https://img.shields.io/badge/Backend_Tests-300_Passing-2EA44F?style=flat-square)](#testing)
 
 [Features](#key-features) |
 [Architecture](#architecture) |
@@ -33,7 +33,7 @@ Track financial accounts, categorize income and expenses, monitor budgets in rea
 - **Multi-Account Management & Event-Driven Balance Sync** — Supports `CASH`, `BANK`, `E_WALLET`, and `CREDIT_CARD` accounts. Creating, updating, or soft-deleting a transaction publishes a `TransactionChangedEvent` that automatically recalculates the account's current balance.
 - **Hierarchical Categories** — Flat and nested 2-level category trees (`INCOME` / `EXPENSE`), pre-seeded system defaults protected from accidental deletion, custom user categories, and cascading soft-delete/restore.
 - **Transactions with Dynamic Filtering & Pagination** — Full CRUD with JPA `Specification` queries supporting date ranges, account/category filters, min/max amount bounds, keyword search, sorting, and pagination.
-- **Real-Time Budget Tracking** — Configurable `DAILY`, `WEEKLY`, `MONTHLY`, and `YEARLY` spending limits with overlap protection and live progress metrics (`spent`, `remaining`, `spentPercentage`, `daysRemaining`, `isOverBudget`).
+- **Real-Time Budget Tracking & Alerts** — Configurable `DAILY`, `WEEKLY`, `MONTHLY`, and `YEARLY` spending limits with overlap protection, live progress metrics (`spent`, `remaining`, `spentPercentage`, `daysRemaining`, `isOverBudget`), and threshold/overspending alerts (`>= 80%` warning, `> 100%` exceeded).
 - **Exact Monetary Precision** — Zero floating-point rounding errors: `BigDecimal` end-to-end across JPA entities, DTOs, and JSON on the backend; `decimal.js` and `Intl.NumberFormat` on the frontend.
 
 ---
@@ -98,7 +98,7 @@ Finance-Tracker/
 │   │   ├── security/                 # JWT utils, filters, UserDetails, RateLimitingFilter
 │   │   ├── service/                  # Service interfaces & @Transactional implementations
 │   │   └── util/                     # Entity <-> DTO mappers & seed data
-│   ├── src/test/                     # 292 unit, MockMvc & integration tests
+│   ├── src/test/                     # 300 unit, MockMvc & integration tests
 │   └── Dockerfile                    # Multi-stage Java 21 container build
 ├── frontend/                         # React 19 + TypeScript + Vite SPA
 │   └── src/
@@ -177,7 +177,7 @@ All endpoints are prefixed with `/api/v1` and return consistent DTOs and structu
 | **Accounts** | `/api/v1/accounts` | Full CRUD (`CASH`, `BANK`, `E_WALLET`, `CREDIT_CARD`), soft-delete |
 | **Categories** | `/api/v1/categories` | Flat & tree listing (`tree=true`, `type`), custom CRUD, cascade soft-delete |
 | **Transactions** | `/api/v1/transactions` | Full CRUD, multi-criteria filtering, search, pagination, automatic balance sync |
-| **Budgets** | `/api/v1/budgets` | Active budget listing, CRUD (`DAILY`/`WEEKLY`/`MONTHLY`/`YEARLY`), live progress |
+| **Budgets** | `/api/v1/budgets` | Active budget listing, CRUD (`DAILY`/`WEEKLY`/`MONTHLY`/`YEARLY`), live progress & threshold alerts |
 | **Admin** | `/api/v1/admin` | `ROLE_ADMIN` user lifecycle, cross-user accounts, default categories CRUD & seeding |
 
 Full endpoint reference and error contract: [`docs/api.md`](./docs/api.md)
@@ -186,7 +186,7 @@ Full endpoint reference and error contract: [`docs/api.md`](./docs/api.md)
 
 ## Testing
 
-The backend includes **292 active automated tests** covering Service business logic, MockMvc HTTP/validation/security boundaries (`401`/`403`/`404`/`409`/`400`), and event-driven balance recalculation.
+The backend includes **300 active automated tests** covering Service business logic, MockMvc HTTP/validation/security boundaries (`401`/`403`/`404`/`409`/`400`), and event-driven balance recalculation.
 
 ```bash
 # Run all backend tests
@@ -220,7 +220,7 @@ npm --prefix frontend run build
 | **Phase 1** | Auth, JWT Rotation, Sessions, User Profile, RBAC, Rate Limiting | Implemented |
 | **Phase 2** | Financial Accounts, Event-Driven Balance Sync, Categories Tree & Seeding | Implemented |
 | **Phase 3** | Transactions CRUD, JPA Specification Filters, Search & Pagination | Implemented |
-| **Phase 4** | Budgets CRUD & Real-Time Progress Tracking | Implemented |
+| **Phase 4** | Budgets CRUD, Real-Time Progress & Threshold Alerts | Implemented |
 | **Phase 5** | Dashboard Analytics API (`/api/v1/analytics`) & Full Web UI Wiring | In Progress |
 | **Phase 6** | Redis Caching, Observability (Actuator/Prometheus), CI/CD | Planned |
 | **Phase 7** | Receipt OCR, Bank Email Ingestion, AI Financial Assistant, Mobile App | Planned |

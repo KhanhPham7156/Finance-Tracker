@@ -3,12 +3,15 @@ package com.khanhpham.financetracker.controller;
 import com.khanhpham.financetracker.config.SecurityConfig;
 import com.khanhpham.financetracker.dto.request.CreateBudgetRequest;
 import com.khanhpham.financetracker.dto.request.UpdateBudgetRequest;
+import com.khanhpham.financetracker.dto.response.BudgetAlertResponse;
 import com.khanhpham.financetracker.dto.response.BudgetProgressResponse;
 import com.khanhpham.financetracker.dto.response.BudgetResponse;
 import com.khanhpham.financetracker.exception.BudgetAlreadyExistsException;
 import com.khanhpham.financetracker.exception.BudgetNotFoundException;
 import com.khanhpham.financetracker.exception.CategoryNotFoundException;
 import com.khanhpham.financetracker.exception.CategoryTypeMismatchException;
+import com.khanhpham.financetracker.exception.UsernameNotFoundException;
+import com.khanhpham.financetracker.model.enums.BudgetAlertLevel;
 import com.khanhpham.financetracker.model.enums.BudgetPeriod;
 import com.khanhpham.financetracker.security.JwtAuthenticationFilter;
 import com.khanhpham.financetracker.security.RateLimitingFilter;
@@ -437,5 +440,85 @@ class BudgetsControllerTest {
                         .principal(new UsernamePasswordAuthenticationToken("khanhpham", null, List.of())))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400));
+    }
+
+    @Test
+    void getBudgetAlerts_returnsOkWithAlertList() throws Exception {
+        BudgetAlertResponse exceeded = BudgetAlertResponse.builder()
+                .budgetId(10L)
+                .name("Monthly Food")
+                .categoryId(5L)
+                .categoryName("Food")
+                .period(BudgetPeriod.MONTHLY)
+                .currencyCode("VND")
+                .limitAmount(new BigDecimal("1000.00"))
+                .spentAmount(new BigDecimal("1200.00"))
+                .remainingAmount(new BigDecimal("-200.00"))
+                .exceededAmount(new BigDecimal("200.00"))
+                .spentPercentage(new BigDecimal("120.00"))
+                .alertLevel(BudgetAlertLevel.EXCEEDED)
+                .thresholdPercentage(new BigDecimal("100.00"))
+                .message("Budget 'Monthly Food' has exceeded its limit (120.00% spent)")
+                .currentPeriodStart(LocalDate.of(2026, 11, 1))
+                .currentPeriodEnd(LocalDate.of(2026, 11, 30))
+                .daysRemaining(5L)
+                .build();
+
+        BudgetAlertResponse warning = BudgetAlertResponse.builder()
+                .budgetId(11L)
+                .name("Monthly Transport")
+                .categoryId(6L)
+                .categoryName("Transport")
+                .period(BudgetPeriod.MONTHLY)
+                .currencyCode("VND")
+                .limitAmount(new BigDecimal("500.00"))
+                .spentAmount(new BigDecimal("425.00"))
+                .remainingAmount(new BigDecimal("75.00"))
+                .exceededAmount(BigDecimal.ZERO)
+                .spentPercentage(new BigDecimal("85.00"))
+                .alertLevel(BudgetAlertLevel.WARNING)
+                .thresholdPercentage(new BigDecimal("80.00"))
+                .message("Budget 'Monthly Transport' has reached 85.00% of its limit")
+                .currentPeriodStart(LocalDate.of(2026, 11, 1))
+                .currentPeriodEnd(LocalDate.of(2026, 11, 30))
+                .daysRemaining(5L)
+                .build();
+
+        when(budgetsService.getBudgetAlerts("khanhpham")).thenReturn(List.of(exceeded, warning));
+
+        mockMvc.perform(get("/api/v1/budgets/alerts")
+                        .principal(new UsernamePasswordAuthenticationToken("khanhpham", null, List.of())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].budgetId").value(10))
+                .andExpect(jsonPath("$[0].alertLevel").value("EXCEEDED"))
+                .andExpect(jsonPath("$[0].thresholdPercentage").value(100.00))
+                .andExpect(jsonPath("$[0].exceededAmount").value(200.00))
+                .andExpect(jsonPath("$[0].spentPercentage").value(120.00))
+                .andExpect(jsonPath("$[1].budgetId").value(11))
+                .andExpect(jsonPath("$[1].alertLevel").value("WARNING"))
+                .andExpect(jsonPath("$[1].thresholdPercentage").value(80.00))
+                .andExpect(jsonPath("$[1].exceededAmount").value(0));
+    }
+
+    @Test
+    void getBudgetAlerts_noAlerts_returnsOkWithEmptyList() throws Exception {
+        when(budgetsService.getBudgetAlerts("khanhpham")).thenReturn(List.of());
+
+        mockMvc.perform(get("/api/v1/budgets/alerts")
+                        .principal(new UsernamePasswordAuthenticationToken("khanhpham", null, List.of())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void getBudgetAlerts_userNotFound_returnsNotFound() throws Exception {
+        when(budgetsService.getBudgetAlerts("missing"))
+                .thenThrow(new UsernameNotFoundException("User not found with username: missing"));
+
+        mockMvc.perform(get("/api/v1/budgets/alerts")
+                        .principal(new UsernamePasswordAuthenticationToken("missing", null, List.of())))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404));
     }
 }
