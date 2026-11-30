@@ -2,6 +2,7 @@ package com.khanhpham.financetracker.service.impl;
 
 import com.khanhpham.financetracker.dto.request.CreateBudgetRequest;
 import com.khanhpham.financetracker.dto.request.UpdateBudgetRequest;
+import com.khanhpham.financetracker.dto.response.BudgetAlertResponse;
 import com.khanhpham.financetracker.dto.response.BudgetProgressResponse;
 import com.khanhpham.financetracker.dto.response.BudgetResponse;
 import com.khanhpham.financetracker.exception.BudgetAlreadyExistsException;
@@ -12,6 +13,7 @@ import com.khanhpham.financetracker.exception.UsernameNotFoundException;
 import com.khanhpham.financetracker.model.Budgets;
 import com.khanhpham.financetracker.model.Categories;
 import com.khanhpham.financetracker.model.Users;
+import com.khanhpham.financetracker.model.enums.BudgetAlertLevel;
 import com.khanhpham.financetracker.model.enums.BudgetPeriod;
 import com.khanhpham.financetracker.model.enums.CategoryType;
 import com.khanhpham.financetracker.repository.BudgetsRepository;
@@ -30,13 +32,18 @@ import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 
 @Slf4j
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class BudgetsServiceImpl implements BudgetsService {
+
+    private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
+    private static final BigDecimal WARNING_THRESHOLD = BigDecimal.valueOf(80);
 
     private final BudgetsRepository budgetsRepository;
     private final UsersRepository usersRepository;
@@ -46,6 +53,61 @@ public class BudgetsServiceImpl implements BudgetsService {
     @Override
     public List<BudgetResponse> getActiveBudgets(String username) {
         return getActiveBudgets(username, LocalDate.now());
+    }
+
+    @Override
+    public List<BudgetAlertResponse> getBudgetAlerts(String username) {
+        return getBudgetAlerts(username, LocalDate.now());
+    }
+
+    List<BudgetAlertResponse> getBudgetAlerts(String username, LocalDate referenceDate) {
+        Users user = usersRepository.findByUsernameAndDeletedAtIsNull(username)
+                .orElseThrow(() -> new UsernameNotFoundException("User not found with username: " + username));
+
+        List<Budgets> activeBudgets = budgetsRepository.findActiveBudgetsForDate(user.getId(), referenceDate);
+
+        return activeBudgets.stream()
+                .map(budget -> buildBudgetAlertIfTriggered(user.getId(), budget, referenceDate))
+                .filter(Objects::nonNull)
+                .sorted(Comparator
+                        .comparingInt((BudgetAlertResponse alert) -> alert.getAlertLevel() == BudgetAlertLevel.EXCEEDED ? 0 : 1)
+                        .thenComparing(BudgetAlertResponse::getSpentPercentage, Comparator.reverseOrder())
+                        .thenComparing(BudgetAlertResponse::getBudgetId, Comparator.nullsLast(Comparator.naturalOrder())))
+                .toList();
+    }
+
+    private BudgetAlertResponse buildBudgetAlertIfTriggered(Long userId, Budgets budget, LocalDate referenceDate) {
+        BigDecimal limit = budget.getLimitAmount();
+        if (limit == null || limit.compareTo(BigDecimal.ZERO) <= 0) {
+            return null;
+        }
+
+        BudgetSpendingSnapshot snapshot = calculateSpendingSnapshot(userId, budget, referenceDate);
+        BigDecimal safeSpent = snapshot.spentAmount() != null ? snapshot.spentAmount() : BigDecimal.ZERO;
+
+        BudgetAlertLevel alertLevel = evaluateAlertLevel(safeSpent, limit);
+        if (alertLevel == null) {
+            return null;
+        }
+
+        return BudgetMapper.toBudgetAlertResponse(
+                budget,
+                safeSpent,
+                alertLevel,
+                snapshot.periodStart(),
+                snapshot.periodEnd(),
+                snapshot.daysRemaining()
+        );
+    }
+
+    private BudgetAlertLevel evaluateAlertLevel(BigDecimal spent, BigDecimal limit) {
+        if (spent.compareTo(limit) > 0) {
+            return BudgetAlertLevel.EXCEEDED;
+        }
+        if (spent.multiply(HUNDRED).compareTo(limit.multiply(WARNING_THRESHOLD)) >= 0) {
+            return BudgetAlertLevel.WARNING;
+        }
+        return null;
     }
 
     @Override

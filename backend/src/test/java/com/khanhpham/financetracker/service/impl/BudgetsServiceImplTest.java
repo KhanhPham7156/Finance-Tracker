@@ -2,6 +2,7 @@ package com.khanhpham.financetracker.service.impl;
 
 import com.khanhpham.financetracker.dto.request.CreateBudgetRequest;
 import com.khanhpham.financetracker.dto.request.UpdateBudgetRequest;
+import com.khanhpham.financetracker.dto.response.BudgetAlertResponse;
 import com.khanhpham.financetracker.dto.response.BudgetProgressResponse;
 import com.khanhpham.financetracker.dto.response.BudgetResponse;
 import com.khanhpham.financetracker.exception.BudgetAlreadyExistsException;
@@ -12,6 +13,7 @@ import com.khanhpham.financetracker.exception.UsernameNotFoundException;
 import com.khanhpham.financetracker.model.Budgets;
 import com.khanhpham.financetracker.model.Categories;
 import com.khanhpham.financetracker.model.Users;
+import com.khanhpham.financetracker.model.enums.BudgetAlertLevel;
 import com.khanhpham.financetracker.model.enums.BudgetPeriod;
 import com.khanhpham.financetracker.model.enums.CategoryType;
 import com.khanhpham.financetracker.repository.BudgetsRepository;
@@ -892,5 +894,181 @@ class BudgetsServiceImplTest {
                 .isInstanceOf(BudgetNotFoundException.class)
                 .hasMessageContaining("999");
         verify(budgetsRepository, never()).save(any());
+    }
+
+    @Test
+    void getBudgetAlerts_whenUserNotFound_throwsUsernameNotFoundException() {
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("missing")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> budgetsService.getBudgetAlerts("missing"))
+                .isInstanceOf(UsernameNotFoundException.class);
+    }
+
+    @Test
+    void getBudgetAlerts_whenSpendingBelow80Percent_returnsEmptyList() {
+        LocalDate referenceDate = LocalDate.of(2026, 11, 25);
+        Budgets budget = Budgets.builder()
+                .id(200L)
+                .user(user)
+                .category(foodCategory)
+                .name("Monthly Food")
+                .limitAmount(new BigDecimal("1000.00"))
+                .currencyCode("VND")
+                .period(BudgetPeriod.MONTHLY)
+                .startDate(LocalDate.of(2026, 11, 1))
+                .endDate(LocalDate.of(2026, 11, 30))
+                .isActive(true)
+                .build();
+
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("khanhpham")).thenReturn(Optional.of(user));
+        when(budgetsRepository.findActiveBudgetsForDate(1L, referenceDate)).thenReturn(List.of(budget));
+        when(transactionsRepository.sumAmountByUserAndOptionalCategoryAndDateBetween(
+                1L, 10L, CategoryType.EXPENSE, LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 30)))
+                .thenReturn(new BigDecimal("799.99"));
+
+        List<BudgetAlertResponse> alerts = budgetsService.getBudgetAlerts("khanhpham", referenceDate);
+
+        assertThat(alerts).isEmpty();
+    }
+
+    @Test
+    void getBudgetAlerts_exact80And100PercentBoundaries_returnsWarningAlerts() {
+        LocalDate referenceDate = LocalDate.of(2026, 11, 25);
+        Budgets at80Budget = Budgets.builder()
+                .id(201L)
+                .user(user)
+                .category(foodCategory)
+                .name("Food 80%")
+                .limitAmount(new BigDecimal("1000.00"))
+                .currencyCode("VND")
+                .period(BudgetPeriod.MONTHLY)
+                .startDate(LocalDate.of(2026, 11, 1))
+                .endDate(LocalDate.of(2026, 11, 30))
+                .isActive(true)
+                .build();
+        Budgets at100Budget = Budgets.builder()
+                .id(202L)
+                .user(user)
+                .category(null)
+                .name("Overall 100%")
+                .limitAmount(new BigDecimal("500.00"))
+                .currencyCode("USD")
+                .period(BudgetPeriod.DAILY)
+                .startDate(LocalDate.of(2026, 11, 1))
+                .endDate(LocalDate.of(2026, 11, 30))
+                .isActive(true)
+                .build();
+
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("khanhpham")).thenReturn(Optional.of(user));
+        when(budgetsRepository.findActiveBudgetsForDate(1L, referenceDate)).thenReturn(List.of(at80Budget, at100Budget));
+        when(transactionsRepository.sumAmountByUserAndOptionalCategoryAndDateBetween(
+                1L, 10L, CategoryType.EXPENSE, LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 30)))
+                .thenReturn(new BigDecimal("800.00"));
+        when(transactionsRepository.sumAmountByUserAndOptionalCategoryAndDateBetween(
+                1L, null, CategoryType.EXPENSE, referenceDate, referenceDate))
+                .thenReturn(new BigDecimal("500.00"));
+
+        List<BudgetAlertResponse> alerts = budgetsService.getBudgetAlerts("khanhpham", referenceDate);
+
+        assertThat(alerts).hasSize(2);
+        BudgetAlertResponse first = alerts.get(0);
+        assertThat(first.getBudgetId()).isEqualTo(202L);
+        assertThat(first.getAlertLevel()).isEqualTo(BudgetAlertLevel.WARNING);
+        assertThat(first.getThresholdPercentage()).isEqualByComparingTo("80.00");
+        assertThat(first.getSpentPercentage()).isEqualByComparingTo("100.00");
+        assertThat(first.getRemainingAmount()).isEqualByComparingTo("0.00");
+        assertThat(first.getExceededAmount()).isEqualByComparingTo("0");
+        assertThat(first.getMessage()).contains("Overall 100%").contains("100.00%");
+
+        BudgetAlertResponse second = alerts.get(1);
+        assertThat(second.getBudgetId()).isEqualTo(201L);
+        assertThat(second.getCategoryId()).isEqualTo(10L);
+        assertThat(second.getCategoryName()).isEqualTo("Food");
+        assertThat(second.getAlertLevel()).isEqualTo(BudgetAlertLevel.WARNING);
+        assertThat(second.getSpentPercentage()).isEqualByComparingTo("80.00");
+        assertThat(second.getRemainingAmount()).isEqualByComparingTo("200.00");
+        assertThat(second.getExceededAmount()).isEqualByComparingTo("0");
+        assertThat(second.getDaysRemaining()).isEqualTo(5L);
+    }
+
+    @Test
+    void getBudgetAlerts_slightlyOverLimitRoundingTo100Percent_returnsExceededAlert() {
+        LocalDate referenceDate = LocalDate.of(2026, 11, 25);
+        Budgets budget = Budgets.builder()
+                .id(203L)
+                .user(user)
+                .category(foodCategory)
+                .name("Precision Cap")
+                .limitAmount(new BigDecimal("10000.00"))
+                .currencyCode("VND")
+                .period(BudgetPeriod.MONTHLY)
+                .startDate(LocalDate.of(2026, 11, 1))
+                .endDate(LocalDate.of(2026, 11, 30))
+                .isActive(true)
+                .build();
+
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("khanhpham")).thenReturn(Optional.of(user));
+        when(budgetsRepository.findActiveBudgetsForDate(1L, referenceDate)).thenReturn(List.of(budget));
+        when(transactionsRepository.sumAmountByUserAndOptionalCategoryAndDateBetween(
+                1L, 10L, CategoryType.EXPENSE, LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 30)))
+                .thenReturn(new BigDecimal("10000.01"));
+
+        List<BudgetAlertResponse> alerts = budgetsService.getBudgetAlerts("khanhpham", referenceDate);
+
+        assertThat(alerts).hasSize(1);
+        BudgetAlertResponse alert = alerts.get(0);
+        assertThat(alert.getAlertLevel()).isEqualTo(BudgetAlertLevel.EXCEEDED);
+        assertThat(alert.getThresholdPercentage()).isEqualByComparingTo("100.00");
+        assertThat(alert.getExceededAmount()).isEqualByComparingTo("0.01");
+        assertThat(alert.getRemainingAmount()).isEqualByComparingTo("-0.01");
+        assertThat(alert.getMessage()).contains("exceeded");
+    }
+
+    @Test
+    void getBudgetAlerts_mixedAlertsAndZeroLimit_filtersAndSortsBySeverityThenPercentageDesc() {
+        LocalDate referenceDate = LocalDate.of(2026, 11, 25);
+        Categories transport = Categories.builder().id(11L).name("Transport").type(CategoryType.EXPENSE).build();
+        Categories dining = Categories.builder().id(12L).name("Dining").type(CategoryType.EXPENSE).build();
+
+        Budgets warning90 = Budgets.builder()
+                .id(301L).user(user).category(foodCategory).name("Warning 90")
+                .limitAmount(new BigDecimal("1000.00")).currencyCode("VND").period(BudgetPeriod.MONTHLY)
+                .startDate(LocalDate.of(2026, 11, 1)).endDate(LocalDate.of(2026, 11, 30)).isActive(true).build();
+        Budgets exceeded110 = Budgets.builder()
+                .id(302L).user(user).category(transport).name("Exceeded 110")
+                .limitAmount(new BigDecimal("1000.00")).currencyCode("VND").period(BudgetPeriod.MONTHLY)
+                .startDate(LocalDate.of(2026, 11, 1)).endDate(LocalDate.of(2026, 11, 30)).isActive(true).build();
+        Budgets exceeded150 = Budgets.builder()
+                .id(303L).user(user).category(dining).name("Exceeded 150")
+                .limitAmount(new BigDecimal("1000.00")).currencyCode("VND").period(BudgetPeriod.MONTHLY)
+                .startDate(LocalDate.of(2026, 11, 1)).endDate(LocalDate.of(2026, 11, 30)).isActive(true).build();
+        Budgets zeroLimit = Budgets.builder()
+                .id(304L).user(user).category(null).name("Zero Limit")
+                .limitAmount(BigDecimal.ZERO).currencyCode("VND").period(BudgetPeriod.DAILY)
+                .startDate(LocalDate.of(2026, 11, 1)).endDate(LocalDate.of(2026, 11, 30)).isActive(true).build();
+
+        LocalDate monthStart = LocalDate.of(2026, 11, 1);
+        LocalDate monthEnd = LocalDate.of(2026, 11, 30);
+
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("khanhpham")).thenReturn(Optional.of(user));
+        when(budgetsRepository.findActiveBudgetsForDate(1L, referenceDate))
+                .thenReturn(List.of(warning90, exceeded110, exceeded150, zeroLimit));
+        when(transactionsRepository.sumAmountByUserAndOptionalCategoryAndDateBetween(1L, 10L, CategoryType.EXPENSE, monthStart, monthEnd))
+                .thenReturn(new BigDecimal("900.00"));
+        when(transactionsRepository.sumAmountByUserAndOptionalCategoryAndDateBetween(1L, 11L, CategoryType.EXPENSE, monthStart, monthEnd))
+                .thenReturn(new BigDecimal("1100.00"));
+        when(transactionsRepository.sumAmountByUserAndOptionalCategoryAndDateBetween(1L, 12L, CategoryType.EXPENSE, monthStart, monthEnd))
+                .thenReturn(new BigDecimal("1500.00"));
+
+        List<BudgetAlertResponse> alerts = budgetsService.getBudgetAlerts("khanhpham", referenceDate);
+
+        assertThat(alerts).extracting(BudgetAlertResponse::getBudgetId).containsExactly(303L, 302L, 301L);
+        assertThat(alerts).extracting(BudgetAlertResponse::getAlertLevel)
+                .containsExactly(BudgetAlertLevel.EXCEEDED, BudgetAlertLevel.EXCEEDED, BudgetAlertLevel.WARNING);
+        assertThat(alerts.get(0).getExceededAmount()).isEqualByComparingTo("500.00");
+        assertThat(alerts.get(1).getExceededAmount()).isEqualByComparingTo("100.00");
+        assertThat(alerts.get(2).getExceededAmount()).isEqualByComparingTo("0");
+        verify(transactionsRepository, never()).sumAmountByUserAndOptionalCategoryAndDateBetween(
+                1L, null, CategoryType.EXPENSE, referenceDate, referenceDate);
     }
 }

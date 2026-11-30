@@ -1,14 +1,19 @@
 package com.khanhpham.financetracker.util;
 
+import com.khanhpham.financetracker.dto.response.BudgetAlertResponse;
 import com.khanhpham.financetracker.dto.response.BudgetProgressResponse;
 import com.khanhpham.financetracker.dto.response.BudgetResponse;
 import com.khanhpham.financetracker.model.Budgets;
+import com.khanhpham.financetracker.model.enums.BudgetAlertLevel;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 
 public class BudgetMapper {
+
+    public static final BigDecimal WARNING_THRESHOLD_PERCENTAGE = new BigDecimal("80.00");
+    public static final BigDecimal EXCEEDED_THRESHOLD_PERCENTAGE = new BigDecimal("100.00");
 
     private BudgetMapper() {
         // Utility class, prevent instantiation
@@ -83,6 +88,49 @@ public class BudgetMapper {
                 .isActive(budget.getIsActive())
                 .startDate(budget.getStartDate())
                 .endDate(budget.getEndDate())
+                .currentPeriodStart(currentPeriodStart)
+                .currentPeriodEnd(currentPeriodEnd)
+                .daysRemaining(daysRemaining)
+                .build();
+    }
+
+    public static BudgetAlertResponse toBudgetAlertResponse(
+            Budgets budget,
+            BigDecimal spentAmount,
+            BudgetAlertLevel alertLevel,
+            LocalDate currentPeriodStart,
+            LocalDate currentPeriodEnd,
+            long daysRemaining) {
+        if (budget == null || alertLevel == null) {
+            return null;
+        }
+
+        BigDecimal safeSpent = spentAmount != null ? spentAmount : BigDecimal.ZERO;
+        BigDecimal limit = budget.getLimitAmount() != null ? budget.getLimitAmount() : BigDecimal.ZERO;
+        BigDecimal remaining = limit.subtract(safeSpent);
+        BigDecimal spentPercentage = calculateSpentPercentage(safeSpent, limit);
+        boolean isExceeded = alertLevel == BudgetAlertLevel.EXCEEDED;
+        BigDecimal exceededAmount = isExceeded ? safeSpent.subtract(limit) : BigDecimal.ZERO;
+        BigDecimal thresholdPercentage = isExceeded ? EXCEEDED_THRESHOLD_PERCENTAGE : WARNING_THRESHOLD_PERCENTAGE;
+        String message = isExceeded
+                ? String.format("Budget '%s' has exceeded its limit (%s%% spent)", budget.getName(), spentPercentage.toPlainString())
+                : String.format("Budget '%s' has reached %s%% of its limit", budget.getName(), spentPercentage.toPlainString());
+
+        return BudgetAlertResponse.builder()
+                .budgetId(budget.getId())
+                .name(budget.getName())
+                .categoryId(budget.getCategory() != null ? budget.getCategory().getId() : null)
+                .categoryName(budget.getCategory() != null ? budget.getCategory().getName() : null)
+                .period(budget.getPeriod())
+                .currencyCode(budget.getCurrencyCode())
+                .limitAmount(limit)
+                .spentAmount(safeSpent)
+                .remainingAmount(remaining)
+                .exceededAmount(exceededAmount)
+                .spentPercentage(spentPercentage)
+                .alertLevel(alertLevel)
+                .thresholdPercentage(thresholdPercentage)
+                .message(message)
                 .currentPeriodStart(currentPeriodStart)
                 .currentPeriodEnd(currentPeriodEnd)
                 .daysRemaining(daysRemaining)
