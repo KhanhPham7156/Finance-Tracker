@@ -366,59 +366,43 @@ If verification fails:
 
 Skill: finishing-a-development-branch
 
-Objective: Complete the feature branch safely and present integration options.
+Objective: Update project progress docs, commit and push the completed feature branch, and clean up the temporary worktree automatically.
 
 Steps:
 
 1. Run final build and test suite.
-2. Confirm all required changes are committed or ready for commit.
+2. Update project progress documentation in `docs/` (`docs/api.md`, `docs/roadmap.md`, and `README.md` when applicable) to reflect the newly implemented feature and updated test counts.
 3. Review the complete Git diff.
-4. Confirm no temporary development artifacts remain.
+4. Confirm no temporary development or test artifacts remain.
 5. Verify design and implementation plan are saved.
-6. Review branch history and commit quality.
-7. Prepare the branch for integration.
+6. Stage intended files and create meaningful Conventional Commits on `feature/<feature-name>`.
+7. Push the feature branch to remote (`git push -u origin feature/<feature-name>`). Do **NOT** create a Pull Request.
+8. Verify the push succeeded, then automatically remove the corresponding temporary Git worktree (`git worktree remove <worktree-path>`), keeping the local and remote feature branch intact.
+9. Verify `git worktree list` and main working tree cleanliness.
 
-## Commit policy
+## Commit, Push & Worktree Cleanup Policy
 
-- Create meaningful Conventional Commits when appropriate.
-- Group logically related changes.
-- Do not commit temporary test assets.
+- Create meaningful Conventional Commits (e.g. `feat(<scope>): ...`).
+- Group logically related changes; never use blind `git add .` if unrelated or untracked scratch files exist — stage intended files explicitly.
+- Do not commit temporary test assets, secrets, or local environment files.
 - Do not include unrelated user changes.
-- Do not commit secrets or local environment files.
-- If automatic commits are supported and safe, commit the completed feature branch.
+- Automatically commit and push `feature/<feature-name>` to `origin` once all verification checks pass.
+- **Do NOT create a Pull Request** automatically.
+- **Automatically delete the temporary worktree** immediately after the remote push succeeds.
+- Never merge into `main`/`master` without explicit user approval.
+- Never force-push or delete remote branches without explicit user approval.
 
-## Merge / Pull Request Recommendation
+## Integration Summary
 
-After all phases pass, ALWAYS present merge recommendations to the user.
+After pushing and removing the worktree, summarize for the user:
 
-Provide:
-
-1. Feature branch name.
+1. Feature branch name (pushed to `origin`).
 2. Base branch.
-3. Commit summary.
-4. Verification results.
-5. Code review findings.
-6. Potential merge conflicts, if detected.
-7. Recommended integration method:
-   - Merge commit.
-   - Squash and merge.
-   - Rebase and merge.
-8. Pull request summary and description when useful.
-
-Explicitly ask whether the user wants to:
-
-- Merge the feature branch into main/master.
-- Create or open a Pull Request.
-- Keep the feature branch for later.
-- Request additional changes.
-
-IMPORTANT:
-
-- Never merge without explicit user approval.
-- Never push remotely without explicit user approval.
-- Never delete the feature branch or its worktree while unmerged work remains.
-- After an authorized successful merge, clean up the temporary worktree according to the finishing skill.
-- Preserve the feature branch if the user chooses to keep it.
+3. Commit hash and summary.
+4. Docs updated in `docs/`.
+5. Verification results & code review findings.
+6. Confirmation that the temporary worktree was removed and no PR was created.
+7. Recommended merge strategy when the user chooses to open a PR or merge.
 
 ---
 
@@ -450,25 +434,25 @@ When the cycle is complete, provide a concise report.
 - Post-cleanup verification results.
 
 ## Git Status
-- Feature branch name.
+- Feature branch name (pushed to `origin`).
 - Commit hashes.
-- Worktree location.
-- Merge/PR status.
+- Worktree cleanup status (removed after push).
+- PR status (not created automatically).
+
+## Docs Updated
+- Files updated under `docs/` (and `README.md` if applicable).
 
 ## Merge Recommendation
-- Recommended merge strategy.
+- Recommended merge strategy when ready.
 - Reason for the recommendation.
-- Whether a PR is ready.
-- Awaiting user decision.
 
 ## Outstanding Items
 - Remaining blockers.
 - Deferred improvements.
-- Required user decisions.
 
 COMPLETION RULE:
 
-Only declare the feature complete when implementation, review, cleanup, and required verification have actually succeeded.
+Only declare the feature complete when implementation, review, cleanup, docs update, commit, push, worktree removal, and required verification have actually succeeded.
 
 If blocked, clearly report what remains unfinished and why.
 
@@ -483,8 +467,8 @@ Upon receiving `/supercycle <feature request>`:
 3. Execute all seven phases in order.
 4. Maintain autonomous execution until completion or a genuine blocker.
 5. Automatically clean up temporary test assets.
-6. Prepare the feature branch for integration.
-7. Present merge/PR recommendations and wait for the user's decision.
+6. Update progress in `docs/`, commit, push `feature/<feature-name>` to `origin` (without creating a PR), and remove the temporary worktree.
+7. Present the final report.
 
 Do not ask the user to manually approve routine phase transitions.
 

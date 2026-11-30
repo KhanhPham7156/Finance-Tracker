@@ -138,7 +138,7 @@ Base URL: `/api/v1` (e.g. `POST /api/v1/transactions`). Full endpoint list:
 * Money stays `BigDecimal` end-to-end on the backend (including DTOs and JSON)
   and uses `decimal.js` / `Intl.NumberFormat` on the frontend.
 * Keep meaningful unit and integration tests in `backend/src/test/` (and frontend tests) committed on `main` for regression testing and CI/CD; only remove throwaway scratch/debug test files.
-* Never run `git add .` and `git commit` automatically without explicit user permission. Always leave changes uncommitted for user review.
+* Outside of `/superpowers-cycle`, never run `git add .` and `git commit` automatically without explicit user permission — leave changes uncommitted for user review. Inside `/superpowers-cycle`, automatically update progress in `docs/`, commit intended changes on the feature branch, push to `origin` (without creating a PR), and remove the temporary worktree after pushing.
 * Always check `graphify-out/` and use the `graphify` skill (`~/.gemini/config/skills/graphify/SKILL.md`) to query codebase structure and relationships before exploring or reading source files directly (including inside workflows like `/superpowers-cycle`).
 * OCR/AI features are not implemented — don't scaffold them unless asked
   (see `docs/roadmap.md`).
