@@ -8,8 +8,8 @@ Single-source-of-truth roadmap for the monorepo (`backend/` Spring Boot 4.x + `f
 
 ## Current Status
 
-- ✅ **Done:** Auth & Sessions, User Profile, RBAC & Rate Limiting, Accounts CRUD, Categories CRUD & Tree, Transactions Full CRUD + Filter/Search/Pagination, Budgets CRUD, Progress & Alerts, Analytics Summary (`GET /api/v1/analytics/summary`) & Category Breakdown (`GET /api/v1/analytics/categories`), Event-driven Balance Sync, `frontend/` scaffold.
-- 🔄 **Next Up:** Web Frontend UI wiring (Auth → Accounts/Categories → Transactions → Budgets → Dashboard), Dashboard Analytics API (`/api/v1/analytics`).
+- ✅ **Done:** Auth & Sessions, User Profile, RBAC & Rate Limiting, Accounts CRUD, Categories CRUD & Tree, Transactions Full CRUD + Filter/Search/Pagination, Budgets CRUD, Progress & Alerts, Dashboard Analytics API (`/api/v1/analytics`: `summary`, `categories`, `balance-history`, `top-categories`, `comparison`), Event-driven Balance Sync, `frontend/` scaffold.
+- 🔄 **Next Up:** Web Frontend UI wiring (Auth → Accounts/Categories → Transactions → Budgets → Dashboard).
 - ⏳ **Later:** Hardening (Redis, CI/CD, Observability), Receipt Upload & OCR, Automation/AI, Mobile App (Expo).
 
 ---
@@ -50,11 +50,11 @@ Single-source-of-truth roadmap for the monorepo (`backend/` Spring Boot 4.x + `f
 ---
 
 ## Phase 5 — Dashboard Analytics & Web Frontend (Current Focus)
-- [ ] **Analytics API (`/api/v1/analytics`):**
+- [x] **Analytics API (`/api/v1/analytics`):**
   - [x] `GET /summary` — total income, expense, net cash flow, savings rate by period
   - [x] `GET /categories` — spending/income breakdown (%) for pie/donut chart
   - [x] `GET /balance-history` — net worth / account balance over time for line chart
-  - [ ] `GET /top-categories` & `GET /comparison` (this month vs last month)
+  - [x] `GET /top-categories` & `GET /comparison` (this month vs last month)
 - [ ] **Web Frontend (`frontend/`):**
   - [x] Monorepo setup & Vite + React 19 + TypeScript + Tailwind CSS v4 + TanStack Query + Axios JWT refresh + Zustand + `decimal.js` + Recharts
   - [ ] Auth flow (Login, Register, Logout, auto-refresh session)
@@ -68,7 +68,7 @@ Single-source-of-truth roadmap for the monorepo (`backend/` Spring Boot 4.x + `f
 
 ## Phase 6 — Hardening, Caching & DevOps
 - [x] `backend/Dockerfile` (multi-stage Temurin 21) & local `docker-compose.yml` (`postgres` + `app`)
-- [x] Backend test base (JUnit 5 + Mockito — 347 active tests passing across Auth, Users, Accounts, Categories, Transactions, Budgets, Analytics, Admin & Balance sync)
+- [x] Backend test base (JUnit 5 + Mockito — 387 active tests passing across Auth, Users, Accounts, Categories, Transactions, Budgets, Analytics, Admin & Balance sync)
 - [ ] Frontend `Dockerfile` (Nginx) + full-stack `docker-compose.yml`
 - [ ] Unit & integration tests expansion (Testcontainers for PostgreSQL)
 - [ ] Redis caching (dashboard summary, category tree) & distributed rate limiting / lock

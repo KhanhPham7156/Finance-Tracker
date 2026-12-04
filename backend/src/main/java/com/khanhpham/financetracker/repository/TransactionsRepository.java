@@ -87,6 +87,7 @@ public interface TransactionsRepository extends JpaRepository<Transactions, Long
               AND (:accountId IS NULL OR t.account.id = :accountId)
               AND t.transactionDate < :startDate
               AND t.deletedAt IS NULL
+              AND t.account.deletedAt IS NULL
             """)
     BigDecimal sumSignedNetAmountByUserAndOptionalAccountBeforeDate(
             @Param("userId") Long userId,
@@ -102,6 +103,7 @@ public interface TransactionsRepository extends JpaRepository<Transactions, Long
               AND (:accountId IS NULL OR t.account.id = :accountId)
               AND t.transactionDate BETWEEN :startDate AND :endDate
               AND t.deletedAt IS NULL
+              AND t.account.deletedAt IS NULL
             GROUP BY t.transactionDate
             ORDER BY t.transactionDate ASC
             """)

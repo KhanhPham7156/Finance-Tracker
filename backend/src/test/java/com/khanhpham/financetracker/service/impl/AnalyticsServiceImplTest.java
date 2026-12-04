@@ -5,6 +5,10 @@ import com.khanhpham.financetracker.dto.response.BalanceHistoryPoint;
 import com.khanhpham.financetracker.dto.response.BalanceHistoryResponse;
 import com.khanhpham.financetracker.dto.response.CategoryAnalyticsResponse;
 import com.khanhpham.financetracker.dto.response.CategoryBreakdownItem;
+import com.khanhpham.financetracker.dto.response.ComparisonMetricDelta;
+import com.khanhpham.financetracker.dto.response.PeriodComparisonResponse;
+import com.khanhpham.financetracker.dto.response.PeriodMetricsSummary;
+import com.khanhpham.financetracker.dto.response.TopCategoriesResponse;
 import com.khanhpham.financetracker.exception.AccountNotFoundException;
 import com.khanhpham.financetracker.exception.UsernameNotFoundException;
 import com.khanhpham.financetracker.model.Accounts;
@@ -20,7 +24,9 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.jpa.repository.Query;
 
+import java.lang.reflect.Method;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -734,6 +740,711 @@ class AnalyticsServiceImplTest {
                 .hasMessage("End date must not be before start date");
 
         verifyNoInteractions(usersRepository, accountsRepository, transactionsRepository);
+    }
+
+    @Test
+    void getTopCategories_whenNoParamsProvided_defaultsToLimitFiveCurrentMonthAndExpense() {
+        LocalDate referenceDate = LocalDate.of(2026, 12, 4);
+        LocalDate expectedStart = LocalDate.of(2026, 12, 1);
+        LocalDate expectedEnd = LocalDate.of(2026, 12, 31);
+
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("khanhpham")).thenReturn(Optional.of(user));
+        when(transactionsRepository.findCategoryBreakdownByUserAndTypeAndDateBetween(
+                1L, CategoryType.EXPENSE, expectedStart, expectedEnd))
+                .thenReturn(List.of(
+                        new TestCategoryProjection(5L, "Food", "utensils", "#FF6B6B", new BigDecimal("600.00"), 6L),
+                        new TestCategoryProjection(8L, "Transport", "car", "#4ECDC4", new BigDecimal("400.00"), 4L)
+                ));
+
+        TopCategoriesResponse response = analyticsService.getTopCategories(
+                "khanhpham", null, null, null, referenceDate);
+
+        assertThat(response.getStartDate()).isEqualTo(expectedStart);
+        assertThat(response.getEndDate()).isEqualTo(expectedEnd);
+        assertThat(response.getCurrencyCode()).isEqualTo("VND");
+        assertThat(response.getLimit()).isEqualTo(5);
+        assertThat(response.getTotalCategories()).isEqualTo(2);
+        assertThat(response.getTotalExpense()).isEqualByComparingTo("1000.00");
+        assertThat(response.getTopCategoriesTotal()).isEqualByComparingTo("1000.00");
+        assertThat(response.getCategories()).hasSize(2);
+        assertThat(response.getCategories().get(0).getCategoryName()).isEqualTo("Food");
+        assertThat(response.getCategories().get(0).getPercentage()).isEqualByComparingTo("60.00");
+        assertThat(response.getCategories().get(1).getCategoryName()).isEqualTo("Transport");
+        assertThat(response.getCategories().get(1).getPercentage()).isEqualByComparingTo("40.00");
+        verify(transactionsRepository).findCategoryBreakdownByUserAndTypeAndDateBetween(
+                1L, CategoryType.EXPENSE, expectedStart, expectedEnd);
+    }
+
+    @Test
+    void getTopCategories_whenFewerCategoriesThanLimit_returnsAllAndTopTotalEqualsTotalExpense() {
+        LocalDate start = LocalDate.of(2026, 5, 1);
+        LocalDate end = LocalDate.of(2026, 5, 31);
+        Users usdUser = Users.builder().id(2L).username("usduser").defaultCurrency(" usd ").build();
+
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("usduser")).thenReturn(Optional.of(usdUser));
+        when(transactionsRepository.findCategoryBreakdownByUserAndTypeAndDateBetween(
+                2L, CategoryType.EXPENSE, start, end))
+                .thenReturn(List.of(
+                        new TestCategoryProjection(3L, "Utilities", "bolt", "#AAAAAA", new BigDecimal("100.00"), 1L),
+                        new TestCategoryProjection(1L, "Food", "utensils", "#BBBBBB", new BigDecimal("200.00"), 2L)
+                ));
+
+        TopCategoriesResponse response = analyticsService.getTopCategories("usduser", 5, start, end);
+
+        assertThat(response.getCurrencyCode()).isEqualTo("USD");
+        assertThat(response.getLimit()).isEqualTo(5);
+        assertThat(response.getTotalCategories()).isEqualTo(2);
+        assertThat(response.getTotalExpense()).isEqualByComparingTo("300.00");
+        assertThat(response.getTopCategoriesTotal()).isEqualByComparingTo(response.getTotalExpense());
+        assertThat(response.getCategories()).hasSize(2);
+        assertThat(response.getCategories().get(0).getCategoryId()).isEqualTo(1L);
+        assertThat(response.getCategories().get(0).getPercentage()).isEqualByComparingTo("66.67");
+        assertThat(response.getCategories().get(1).getCategoryId()).isEqualTo(3L);
+        assertThat(response.getCategories().get(1).getPercentage()).isEqualByComparingTo("33.33");
+    }
+
+    @Test
+    void getTopCategories_whenMoreCategoriesThanLimit_truncatesToLimitAndComputesPercentageAgainstTotalExpense() {
+        LocalDate start = LocalDate.of(2026, 4, 1);
+        LocalDate end = LocalDate.of(2026, 4, 30);
+
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("khanhpham")).thenReturn(Optional.of(user));
+        when(transactionsRepository.findCategoryBreakdownByUserAndTypeAndDateBetween(
+                1L, CategoryType.EXPENSE, start, end))
+                .thenReturn(List.of(
+                        new TestCategoryProjection(1L, "Utilities", "bolt", "#111111", new BigDecimal("100.00"), 2L),
+                        new TestCategoryProjection(2L, "Food", "utensils", "#222222", new BigDecimal("400.00"), 10L),
+                        new TestCategoryProjection(3L, "Transport", "car", "#333333", new BigDecimal("200.00"), 5L),
+                        new TestCategoryProjection(4L, "Rent", "home", "#444444", new BigDecimal("300.00"), 1L)
+                ));
+
+        TopCategoriesResponse response = analyticsService.getTopCategories("khanhpham", 2, start, end);
+
+        assertThat(response.getLimit()).isEqualTo(2);
+        assertThat(response.getTotalCategories()).isEqualTo(4);
+        assertThat(response.getTotalExpense()).isEqualByComparingTo("1000.00");
+        assertThat(response.getTopCategoriesTotal()).isEqualByComparingTo("700.00");
+        assertThat(response.getCategories()).hasSize(2);
+
+        CategoryBreakdownItem first = response.getCategories().get(0);
+        assertThat(first.getCategoryId()).isEqualTo(2L);
+        assertThat(first.getCategoryName()).isEqualTo("Food");
+        assertThat(first.getAmount()).isEqualByComparingTo("400.00");
+        assertThat(first.getPercentage()).isEqualByComparingTo("40.00");
+
+        CategoryBreakdownItem second = response.getCategories().get(1);
+        assertThat(second.getCategoryId()).isEqualTo(4L);
+        assertThat(second.getCategoryName()).isEqualTo("Rent");
+        assertThat(second.getAmount()).isEqualByComparingTo("300.00");
+        assertThat(second.getPercentage()).isEqualByComparingTo("30.00");
+    }
+
+    @Test
+    void getTopCategories_equalAmounts_breaksTiesByNameIgnoreCaseThenCategoryId() {
+        LocalDate start = LocalDate.of(2026, 4, 1);
+        LocalDate end = LocalDate.of(2026, 4, 30);
+
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("khanhpham")).thenReturn(Optional.of(user));
+        when(transactionsRepository.findCategoryBreakdownByUserAndTypeAndDateBetween(
+                1L, CategoryType.EXPENSE, start, end))
+                .thenReturn(List.of(
+                        new TestCategoryProjection(30L, "utilities", "bolt", "#111111", new BigDecimal("250.00"), 1L),
+                        new TestCategoryProjection(20L, "Dining", "utensils", "#222222", new BigDecimal("250.00"), 2L),
+                        new TestCategoryProjection(5L, "Entertainment", "film", "#333333", new BigDecimal("250.00"), 3L),
+                        new TestCategoryProjection(10L, "dining", "utensils", "#444444", new BigDecimal("250.00"), 4L)
+                ));
+
+        TopCategoriesResponse response = analyticsService.getTopCategories("khanhpham", 5, start, end);
+
+        assertThat(response.getCategories())
+                .extracting(CategoryBreakdownItem::getCategoryId)
+                .containsExactly(10L, 20L, 5L, 30L);
+    }
+
+    @Test
+    void getTopCategories_boundaryLimitsOneAndFifty_succeed() {
+        LocalDate start = LocalDate.of(2026, 4, 1);
+        LocalDate end = LocalDate.of(2026, 4, 30);
+
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("khanhpham")).thenReturn(Optional.of(user));
+        when(transactionsRepository.findCategoryBreakdownByUserAndTypeAndDateBetween(
+                1L, CategoryType.EXPENSE, start, end))
+                .thenReturn(List.of(
+                        new TestCategoryProjection(1L, "Food", "utensils", "#111111", new BigDecimal("300.00"), 3L),
+                        new TestCategoryProjection(2L, "Transport", "car", "#222222", new BigDecimal("100.00"), 1L)
+                ));
+
+        TopCategoriesResponse limitOne = analyticsService.getTopCategories("khanhpham", 1, start, end);
+        assertThat(limitOne.getLimit()).isEqualTo(1);
+        assertThat(limitOne.getTotalCategories()).isEqualTo(2);
+        assertThat(limitOne.getTotalExpense()).isEqualByComparingTo("400.00");
+        assertThat(limitOne.getTopCategoriesTotal()).isEqualByComparingTo("300.00");
+        assertThat(limitOne.getCategories()).hasSize(1);
+
+        TopCategoriesResponse limitFifty = analyticsService.getTopCategories("khanhpham", 50, start, end);
+        assertThat(limitFifty.getLimit()).isEqualTo(50);
+        assertThat(limitFifty.getTotalCategories()).isEqualTo(2);
+        assertThat(limitFifty.getTopCategoriesTotal()).isEqualByComparingTo("400.00");
+        assertThat(limitFifty.getCategories()).hasSize(2);
+    }
+
+    @Test
+    void getTopCategories_emptyAndZeroAmountTransactions_avoidsDivisionByZero() {
+        LocalDate start = LocalDate.of(2026, 6, 1);
+        LocalDate end = LocalDate.of(2026, 6, 30);
+
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("khanhpham")).thenReturn(Optional.of(user));
+        when(transactionsRepository.findCategoryBreakdownByUserAndTypeAndDateBetween(
+                1L, CategoryType.EXPENSE, start, end))
+                .thenReturn(List.of());
+
+        TopCategoriesResponse emptyResponse = analyticsService.getTopCategories("khanhpham", 5, start, end);
+        assertThat(emptyResponse.getTotalCategories()).isZero();
+        assertThat(emptyResponse.getTotalExpense()).isEqualTo(new BigDecimal("0.00"));
+        assertThat(emptyResponse.getTopCategoriesTotal()).isEqualTo(new BigDecimal("0.00"));
+        assertThat(emptyResponse.getCategories()).isEmpty();
+
+        when(transactionsRepository.findCategoryBreakdownByUserAndTypeAndDateBetween(
+                1L, CategoryType.EXPENSE, start, end))
+                .thenReturn(List.of(
+                        new TestCategoryProjection(5L, "Food", null, null, null, null),
+                        new TestCategoryProjection(6L, "Misc", null, null, BigDecimal.ZERO, 0L)
+                ));
+
+        TopCategoriesResponse zeroResponse = analyticsService.getTopCategories("khanhpham", 5, start, end);
+        assertThat(zeroResponse.getTotalCategories()).isEqualTo(2);
+        assertThat(zeroResponse.getTotalExpense()).isEqualTo(new BigDecimal("0.00"));
+        assertThat(zeroResponse.getTopCategoriesTotal()).isEqualTo(new BigDecimal("0.00"));
+        assertThat(zeroResponse.getCategories()).hasSize(2);
+        assertThat(zeroResponse.getCategories().get(0).getAmount()).isEqualTo(new BigDecimal("0.00"));
+        assertThat(zeroResponse.getCategories().get(0).getPercentage()).isEqualTo(new BigDecimal("0.00"));
+        assertThat(zeroResponse.getCategories().get(0).getTransactionCount()).isZero();
+    }
+
+    @Test
+    void getTopCategories_invalidLimits_throwsIllegalArgumentExceptionWithoutRepoInteractions() {
+        LocalDate start = LocalDate.of(2026, 6, 1);
+        LocalDate end = LocalDate.of(2026, 6, 30);
+
+        assertThatThrownBy(() -> analyticsService.getTopCategories("khanhpham", 0, start, end))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Limit must be between 1 and 50");
+
+        assertThatThrownBy(() -> analyticsService.getTopCategories("khanhpham", -1, start, end))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Limit must be between 1 and 50");
+
+        assertThatThrownBy(() -> analyticsService.getTopCategories("khanhpham", 51, start, end))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Limit must be between 1 and 50");
+
+        verifyNoInteractions(usersRepository, transactionsRepository);
+    }
+
+    @Test
+    void getTopCategories_onlyStartDateOrOnlyEndDateProvided_throwsIllegalArgumentExceptionWithoutRepoInteractions() {
+        LocalDate date = LocalDate.of(2026, 5, 10);
+
+        assertThatThrownBy(() -> analyticsService.getTopCategories("khanhpham", 5, date, null))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Both startDate and endDate must be provided together");
+
+        assertThatThrownBy(() -> analyticsService.getTopCategories("khanhpham", 5, null, date))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Both startDate and endDate must be provided together");
+
+        verifyNoInteractions(usersRepository, transactionsRepository);
+    }
+
+    @Test
+    void getTopCategories_endDateBeforeStartDate_throwsIllegalArgumentExceptionWithoutRepoInteractions() {
+        LocalDate start = LocalDate.of(2026, 5, 10);
+        LocalDate end = LocalDate.of(2026, 5, 9);
+
+        assertThatThrownBy(() -> analyticsService.getTopCategories("khanhpham", 5, start, end))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("End date must not be before start date");
+
+        verifyNoInteractions(usersRepository, transactionsRepository);
+    }
+
+    @Test
+    void getTopCategories_whenUserNotFound_throwsUsernameNotFoundException() {
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("missing")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> analyticsService.getTopCategories(
+                "missing", null, null, null, LocalDate.of(2026, 12, 4)))
+                .isInstanceOf(UsernameNotFoundException.class)
+                .hasMessage("User not found with username: missing");
+
+        verify(usersRepository).findByUsernameAndDeletedAtIsNull("missing");
+        verifyNoInteractions(transactionsRepository);
+    }
+
+    @Test
+    void getPeriodComparison_whenNoParamsProvided_defaultsToMonthlyUsingReferenceDate() {
+        LocalDate referenceDate = LocalDate.of(2026, 12, 4);
+        LocalDate currentStart = LocalDate.of(2026, 12, 1);
+        LocalDate currentEnd = LocalDate.of(2026, 12, 31);
+        LocalDate previousStart = LocalDate.of(2026, 11, 1);
+        LocalDate previousEnd = LocalDate.of(2026, 11, 30);
+
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("khanhpham")).thenReturn(Optional.of(user));
+        stubPeriodMetrics(1L, currentStart, currentEnd, "1500.00", "900.00", 12L);
+        stubPeriodMetrics(1L, previousStart, previousEnd, "1000.00", "700.00", 10L);
+
+        PeriodComparisonResponse response = analyticsService.getPeriodComparison(
+                "khanhpham", null, null, referenceDate);
+
+        assertThat(response.getPeriod()).isEqualTo(AnalyticsPeriod.MONTHLY);
+        assertThat(response.getReferenceDate()).isEqualTo(referenceDate);
+        assertThat(response.getCurrencyCode()).isEqualTo("VND");
+
+        PeriodMetricsSummary current = response.getCurrentPeriod();
+        assertThat(current.getStartDate()).isEqualTo(currentStart);
+        assertThat(current.getEndDate()).isEqualTo(currentEnd);
+        assertThat(current.getTotalIncome()).isEqualByComparingTo("1500.00");
+        assertThat(current.getTotalExpense()).isEqualByComparingTo("900.00");
+        assertThat(current.getNetCashFlow()).isEqualByComparingTo("600.00");
+        assertThat(current.getSavingsRate()).isEqualByComparingTo("40.00");
+        assertThat(current.getTransactionCount()).isEqualTo(12L);
+
+        PeriodMetricsSummary previous = response.getPreviousPeriod();
+        assertThat(previous.getStartDate()).isEqualTo(previousStart);
+        assertThat(previous.getEndDate()).isEqualTo(previousEnd);
+        assertThat(previous.getNetCashFlow()).isEqualByComparingTo("300.00");
+        assertThat(previous.getSavingsRate()).isEqualByComparingTo("30.00");
+        assertThat(previous.getTransactionCount()).isEqualTo(10L);
+
+        assertDelta(response.getIncome(), "1500.00", "1000.00", "500.00", "50.00");
+        assertDelta(response.getExpense(), "900.00", "700.00", "200.00", "28.57");
+        assertDelta(response.getNetCashFlow(), "600.00", "300.00", "300.00", "100.00");
+        assertDelta(response.getSavingsRate(), "40.00", "30.00", "10.00", "33.33");
+        assertThat(response.getTransactionCountChange()).isEqualTo(2L);
+    }
+
+    @Test
+    void getPeriodComparison_monthlyNonLeapFebruaryBoundary_computesExactMonthBounds() {
+        LocalDate date = LocalDate.of(2026, 3, 31);
+        LocalDate currentStart = LocalDate.of(2026, 3, 1);
+        LocalDate currentEnd = LocalDate.of(2026, 3, 31);
+        LocalDate previousStart = LocalDate.of(2026, 2, 1);
+        LocalDate previousEnd = LocalDate.of(2026, 2, 28);
+
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("khanhpham")).thenReturn(Optional.of(user));
+        stubPeriodMetrics(1L, currentStart, currentEnd, "15000000.00", "9000000.00", 24L);
+        stubPeriodMetrics(1L, previousStart, previousEnd, "12000000.00", "8000000.00", 20L);
+
+        PeriodComparisonResponse response = analyticsService.getPeriodComparison(
+                "khanhpham", AnalyticsPeriod.MONTHLY, date);
+
+        assertThat(response.getPeriod()).isEqualTo(AnalyticsPeriod.MONTHLY);
+        assertThat(response.getReferenceDate()).isEqualTo(date);
+        assertThat(response.getCurrentPeriod().getStartDate()).isEqualTo(currentStart);
+        assertThat(response.getCurrentPeriod().getEndDate()).isEqualTo(currentEnd);
+        assertThat(response.getPreviousPeriod().getStartDate()).isEqualTo(previousStart);
+        assertThat(response.getPreviousPeriod().getEndDate()).isEqualTo(previousEnd);
+        assertDelta(response.getIncome(), "15000000.00", "12000000.00", "3000000.00", "25.00");
+        assertDelta(response.getExpense(), "9000000.00", "8000000.00", "1000000.00", "12.50");
+        assertDelta(response.getNetCashFlow(), "6000000.00", "4000000.00", "2000000.00", "50.00");
+        assertDelta(response.getSavingsRate(), "40.00", "33.33", "6.67", "20.01");
+        assertThat(response.getTransactionCountChange()).isEqualTo(4L);
+    }
+
+    @Test
+    void getPeriodComparison_monthlyLeapYearFebruaryBoundary_uses29Days() {
+        LocalDate date = LocalDate.of(2024, 3, 31);
+        LocalDate currentStart = LocalDate.of(2024, 3, 1);
+        LocalDate currentEnd = LocalDate.of(2024, 3, 31);
+        LocalDate previousStart = LocalDate.of(2024, 2, 1);
+        LocalDate previousEnd = LocalDate.of(2024, 2, 29);
+
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("khanhpham")).thenReturn(Optional.of(user));
+        stubPeriodMetrics(1L, currentStart, currentEnd, "1000.00", "500.00", 4L);
+        stubPeriodMetrics(1L, previousStart, previousEnd, "800.00", "400.00", 3L);
+
+        PeriodComparisonResponse response = analyticsService.getPeriodComparison(
+                "khanhpham", AnalyticsPeriod.MONTHLY, date);
+
+        assertThat(response.getCurrentPeriod().getStartDate()).isEqualTo(currentStart);
+        assertThat(response.getCurrentPeriod().getEndDate()).isEqualTo(currentEnd);
+        assertThat(response.getPreviousPeriod().getStartDate()).isEqualTo(previousStart);
+        assertThat(response.getPreviousPeriod().getEndDate()).isEqualTo(previousEnd);
+        assertThat(response.getTransactionCountChange()).isEqualTo(1L);
+    }
+
+    @Test
+    void getPeriodComparison_monthlyJanuaryYearRollover_comparesAgainstPreviousDecember() {
+        LocalDate date = LocalDate.of(2026, 1, 15);
+        LocalDate currentStart = LocalDate.of(2026, 1, 1);
+        LocalDate currentEnd = LocalDate.of(2026, 1, 31);
+        LocalDate previousStart = LocalDate.of(2025, 12, 1);
+        LocalDate previousEnd = LocalDate.of(2025, 12, 31);
+
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("khanhpham")).thenReturn(Optional.of(user));
+        stubPeriodMetrics(1L, currentStart, currentEnd, "2000.00", "1500.00", 10L);
+        stubPeriodMetrics(1L, previousStart, previousEnd, "2500.00", "1000.00", 15L);
+
+        PeriodComparisonResponse response = analyticsService.getPeriodComparison(
+                "khanhpham", AnalyticsPeriod.MONTHLY, date);
+
+        assertThat(response.getCurrentPeriod().getStartDate()).isEqualTo(currentStart);
+        assertThat(response.getCurrentPeriod().getEndDate()).isEqualTo(currentEnd);
+        assertThat(response.getPreviousPeriod().getStartDate()).isEqualTo(previousStart);
+        assertThat(response.getPreviousPeriod().getEndDate()).isEqualTo(previousEnd);
+        assertDelta(response.getIncome(), "2000.00", "2500.00", "-500.00", "-20.00");
+        assertDelta(response.getExpense(), "1500.00", "1000.00", "500.00", "50.00");
+        assertDelta(response.getNetCashFlow(), "500.00", "1500.00", "-1000.00", "-66.67");
+        assertDelta(response.getSavingsRate(), "25.00", "60.00", "-35.00", "-58.33");
+        assertThat(response.getTransactionCountChange()).isEqualTo(-5L);
+    }
+
+    @Test
+    void getPeriodComparison_yearlyOnLeapDay_comparesFullCalendarYears() {
+        LocalDate date = LocalDate.of(2024, 2, 29);
+        LocalDate currentStart = LocalDate.of(2024, 1, 1);
+        LocalDate currentEnd = LocalDate.of(2024, 12, 31);
+        LocalDate previousStart = LocalDate.of(2023, 1, 1);
+        LocalDate previousEnd = LocalDate.of(2023, 12, 31);
+        Users usdUser = Users.builder().id(2L).username("usduser").defaultCurrency(" usd ").build();
+
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("usduser")).thenReturn(Optional.of(usdUser));
+        stubPeriodMetrics(2L, currentStart, currentEnd, "24000.00", "18000.00", 120L);
+        stubPeriodMetrics(2L, previousStart, previousEnd, "20000.00", "16000.00", 100L);
+
+        PeriodComparisonResponse response = analyticsService.getPeriodComparison(
+                "usduser", AnalyticsPeriod.YEARLY, date);
+
+        assertThat(response.getPeriod()).isEqualTo(AnalyticsPeriod.YEARLY);
+        assertThat(response.getReferenceDate()).isEqualTo(date);
+        assertThat(response.getCurrencyCode()).isEqualTo("USD");
+        assertThat(response.getCurrentPeriod().getStartDate()).isEqualTo(currentStart);
+        assertThat(response.getCurrentPeriod().getEndDate()).isEqualTo(currentEnd);
+        assertThat(response.getPreviousPeriod().getStartDate()).isEqualTo(previousStart);
+        assertThat(response.getPreviousPeriod().getEndDate()).isEqualTo(previousEnd);
+        assertDelta(response.getIncome(), "24000.00", "20000.00", "4000.00", "20.00");
+        assertDelta(response.getExpense(), "18000.00", "16000.00", "2000.00", "12.50");
+        assertDelta(response.getNetCashFlow(), "6000.00", "4000.00", "2000.00", "50.00");
+        assertDelta(response.getSavingsRate(), "25.00", "20.00", "5.00", "25.00");
+        assertThat(response.getTransactionCountChange()).isEqualTo(20L);
+    }
+
+    @Test
+    void getPeriodComparison_negativeToPositiveFlip_usesAbsolutePreviousDenominatorForPositivePercentageChange() {
+        LocalDate date = LocalDate.of(2026, 5, 10);
+        LocalDate currentStart = LocalDate.of(2026, 5, 1);
+        LocalDate currentEnd = LocalDate.of(2026, 5, 31);
+        LocalDate previousStart = LocalDate.of(2026, 4, 1);
+        LocalDate previousEnd = LocalDate.of(2026, 4, 30);
+
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("khanhpham")).thenReturn(Optional.of(user));
+        // Current: netCashFlow = +50.00, savingsRate = +25.00
+        stubPeriodMetrics(1L, currentStart, currentEnd, "200.00", "150.00", 8L);
+        // Previous: netCashFlow = -100.00, savingsRate = -100.00
+        stubPeriodMetrics(1L, previousStart, previousEnd, "100.00", "200.00", 5L);
+
+        PeriodComparisonResponse response = analyticsService.getPeriodComparison(
+                "khanhpham", AnalyticsPeriod.MONTHLY, date);
+
+        assertDelta(response.getNetCashFlow(), "50.00", "-100.00", "150.00", "150.00");
+        assertDelta(response.getSavingsRate(), "25.00", "-100.00", "125.00", "125.00");
+        assertThat(response.getTransactionCountChange()).isEqualTo(3L);
+    }
+
+    @Test
+    void getPeriodComparison_negativeToDeeperNegative_yieldsNegativeChangeAndNegativePercentageChange() {
+        LocalDate date = LocalDate.of(2026, 5, 10);
+        LocalDate currentStart = LocalDate.of(2026, 5, 1);
+        LocalDate currentEnd = LocalDate.of(2026, 5, 31);
+        LocalDate previousStart = LocalDate.of(2026, 4, 1);
+        LocalDate previousEnd = LocalDate.of(2026, 4, 30);
+
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("khanhpham")).thenReturn(Optional.of(user));
+        // Current: netCashFlow = -200.00, savingsRate = -200.00
+        stubPeriodMetrics(1L, currentStart, currentEnd, "100.00", "300.00", 4L);
+        // Previous: netCashFlow = -100.00, savingsRate = -100.00
+        stubPeriodMetrics(1L, previousStart, previousEnd, "100.00", "200.00", 6L);
+
+        PeriodComparisonResponse response = analyticsService.getPeriodComparison(
+                "khanhpham", AnalyticsPeriod.MONTHLY, date);
+
+        assertDelta(response.getNetCashFlow(), "-200.00", "-100.00", "-100.00", "-100.00");
+        assertDelta(response.getSavingsRate(), "-200.00", "-100.00", "-100.00", "-100.00");
+        assertThat(response.getTransactionCountChange()).isEqualTo(-2L);
+    }
+
+    @Test
+    void getPeriodComparison_zeroPreviousBaseline_returnsZeroPercentageChangeWithoutDivisionByZero() {
+        LocalDate date = LocalDate.of(2026, 5, 10);
+        LocalDate currentStart = LocalDate.of(2026, 5, 1);
+        LocalDate currentEnd = LocalDate.of(2026, 5, 31);
+        LocalDate previousStart = LocalDate.of(2026, 4, 1);
+        LocalDate previousEnd = LocalDate.of(2026, 4, 30);
+
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("khanhpham")).thenReturn(Optional.of(user));
+        stubPeriodMetrics(1L, currentStart, currentEnd, "500.00", "200.00", 3L);
+        when(transactionsRepository.sumAmountByUserAndOptionalCategoryAndDateBetween(
+                1L, null, CategoryType.INCOME, previousStart, previousEnd)).thenReturn(null);
+        when(transactionsRepository.sumAmountByUserAndOptionalCategoryAndDateBetween(
+                1L, null, CategoryType.EXPENSE, previousStart, previousEnd)).thenReturn(null);
+        when(transactionsRepository.countByUserIdAndTransactionDateBetweenAndDeletedAtIsNull(
+                1L, previousStart, previousEnd)).thenReturn(0L);
+
+        PeriodComparisonResponse response = analyticsService.getPeriodComparison(
+                "khanhpham", AnalyticsPeriod.MONTHLY, date);
+
+        assertDelta(response.getIncome(), "500.00", "0.00", "500.00", "0.00");
+        assertDelta(response.getExpense(), "200.00", "0.00", "200.00", "0.00");
+        assertDelta(response.getNetCashFlow(), "300.00", "0.00", "300.00", "0.00");
+        assertDelta(response.getSavingsRate(), "60.00", "0.00", "60.00", "0.00");
+        assertThat(response.getTransactionCountChange()).isEqualTo(3L);
+    }
+
+    @Test
+    void getPeriodComparison_unsupportedPeriod_throwsIllegalArgumentExceptionWithoutRepoInteractions() {
+        LocalDate date = LocalDate.of(2026, 5, 10);
+
+        assertThatThrownBy(() -> analyticsService.getPeriodComparison("khanhpham", AnalyticsPeriod.DAILY, date))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Comparison period must be MONTHLY or YEARLY");
+
+        assertThatThrownBy(() -> analyticsService.getPeriodComparison("khanhpham", AnalyticsPeriod.WEEKLY, date))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Comparison period must be MONTHLY or YEARLY");
+
+        verifyNoInteractions(usersRepository, transactionsRepository);
+    }
+
+    @Test
+    void getPeriodComparison_whenUserNotFound_throwsUsernameNotFoundException() {
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("missing")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> analyticsService.getPeriodComparison(
+                "missing", AnalyticsPeriod.MONTHLY, LocalDate.of(2026, 12, 4)))
+                .isInstanceOf(UsernameNotFoundException.class)
+                .hasMessage("User not found with username: missing");
+
+        verify(usersRepository).findByUsernameAndDeletedAtIsNull("missing");
+        verifyNoInteractions(transactionsRepository);
+    }
+
+    @Test
+    void transactionsRepository_balanceHistoryQueries_filterOutSoftDeletedAccounts() throws NoSuchMethodException {
+        Method beforeDateMethod = TransactionsRepository.class.getMethod(
+                "sumSignedNetAmountByUserAndOptionalAccountBeforeDate", Long.class, Long.class, LocalDate.class);
+        Method betweenDatesMethod = TransactionsRepository.class.getMethod(
+                "findDailyCashFlowByUserAndOptionalAccountAndDateBetween", Long.class, Long.class, LocalDate.class, LocalDate.class);
+
+        Query beforeQuery = beforeDateMethod.getAnnotation(Query.class);
+        Query betweenQuery = betweenDatesMethod.getAnnotation(Query.class);
+
+        assertThat(beforeQuery).isNotNull();
+        assertThat(beforeQuery.value()).contains("t.deletedAt IS NULL").contains("t.account.deletedAt IS NULL");
+        assertThat(betweenQuery).isNotNull();
+        assertThat(betweenQuery.value()).contains("t.deletedAt IS NULL").contains("t.account.deletedAt IS NULL");
+    }
+
+    @Test
+    void getBalanceHistory_singleDayRangeAndNullAccountFields_handlesClampingAndCurrencyFallback() {
+        LocalDate singleDay = LocalDate.of(2026, 5, 15);
+        Users eurUser = Users.builder().id(2L).username("euruser").defaultCurrency("eur").build();
+        Accounts blankCurrencyAccount = Accounts.builder()
+                .id(10L)
+                .name("Cash")
+                .currencyCode("   ")
+                .initialBalance(null)
+                .build();
+
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("euruser")).thenReturn(Optional.of(eurUser));
+        when(accountsRepository.findByIdAndUserIdAndDeletedAtIsNull(10L, 2L)).thenReturn(Optional.of(blankCurrencyAccount));
+        when(transactionsRepository.sumSignedNetAmountByUserAndOptionalAccountBeforeDate(2L, 10L, singleDay))
+                .thenReturn(null);
+        when(transactionsRepository.findDailyCashFlowByUserAndOptionalAccountAndDateBetween(2L, 10L, singleDay, singleDay))
+                .thenReturn(List.of(
+                        new TestDailyCashFlowProjection(singleDay, new BigDecimal("100.004"), new BigDecimal("25.005"))
+                ));
+
+        for (AnalyticsPeriod interval : List.of(AnalyticsPeriod.WEEKLY, AnalyticsPeriod.MONTHLY)) {
+            BalanceHistoryResponse response = analyticsService.getBalanceHistory(
+                    "euruser", 10L, singleDay, singleDay, interval, singleDay);
+
+            assertThat(response.getCurrencyCode()).isEqualTo("EUR");
+            assertThat(response.getOpeningBalance()).isEqualByComparingTo("0.00");
+            assertThat(response.getClosingBalance()).isEqualByComparingTo("74.99");
+            assertThat(response.getNetChange()).isEqualByComparingTo("74.99");
+            assertThat(response.getPoints()).hasSize(1);
+            BalanceHistoryPoint point = response.getPoints().get(0);
+            assertThat(point.getDate()).isEqualTo(singleDay);
+            assertThat(point.getPeriodStart()).isEqualTo(singleDay);
+            assertThat(point.getPeriodEnd()).isEqualTo(singleDay);
+            assertThat(point.getIncome()).isEqualByComparingTo("100.00");
+            assertThat(point.getExpense()).isEqualByComparingTo("25.01");
+            assertThat(point.getNetChange()).isEqualByComparingTo("74.99");
+            assertThat(point.getBalance()).isEqualByComparingTo("74.99");
+        }
+    }
+
+    @Test
+    void getTopCategories_nullNameOrIdInTiesAndSubCentRounding_handlesNullsLastAndExactTotals() {
+        LocalDate singleDay = LocalDate.of(2026, 5, 15);
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("khanhpham")).thenReturn(Optional.of(user));
+        when(transactionsRepository.findCategoryBreakdownByUserAndTypeAndDateBetween(
+                1L, CategoryType.EXPENSE, singleDay, singleDay))
+                .thenReturn(List.of(
+                        new TestCategoryProjection(20L, "Food", null, null, new BigDecimal("250.00"), 1L),
+                        new TestCategoryProjection(5L, null, null, null, new BigDecimal("250.00"), 1L),
+                        new TestCategoryProjection(null, "food", null, null, new BigDecimal("250.00"), 1L),
+                        new TestCategoryProjection(10L, "food", null, null, new BigDecimal("250.00"), 1L)
+                ));
+
+        TopCategoriesResponse tiedResponse = analyticsService.getTopCategories(
+                "khanhpham", 4, singleDay, singleDay);
+
+        assertThat(tiedResponse.getTotalCategories()).isEqualTo(4);
+        assertThat(tiedResponse.getTotalExpense()).isEqualByComparingTo("1000.00");
+        assertThat(tiedResponse.getTopCategoriesTotal()).isEqualByComparingTo("1000.00");
+        assertThat(tiedResponse.getCategories())
+                .extracting(CategoryBreakdownItem::getCategoryId)
+                .containsExactly(10L, 20L, null, 5L);
+
+        when(transactionsRepository.findCategoryBreakdownByUserAndTypeAndDateBetween(
+                1L, CategoryType.EXPENSE, singleDay, singleDay))
+                .thenReturn(List.of(
+                        new TestCategoryProjection(1L, "A", null, null, new BigDecimal("100.005"), 1L),
+                        new TestCategoryProjection(2L, "B", null, null, new BigDecimal("100.004"), 1L)
+                ));
+
+        TopCategoriesResponse roundedResponse = analyticsService.getTopCategories(
+                "khanhpham", 2, singleDay, singleDay);
+
+        assertThat(roundedResponse.getTotalExpense()).isEqualTo(new BigDecimal("200.01"));
+        assertThat(roundedResponse.getTopCategoriesTotal()).isEqualTo(new BigDecimal("200.01"));
+        assertThat(roundedResponse.getCategories().get(0).getAmount()).isEqualTo(new BigDecimal("100.01"));
+        assertThat(roundedResponse.getCategories().get(0).getPercentage()).isEqualTo(new BigDecimal("50.00"));
+        assertThat(roundedResponse.getCategories().get(1).getAmount()).isEqualTo(new BigDecimal("100.00"));
+        assertThat(roundedResponse.getCategories().get(1).getPercentage()).isEqualTo(new BigDecimal("50.00"));
+    }
+
+    @Test
+    void getPeriodComparison_positiveToNegativeFlipZeroIncomeNegativeCashFlowAndLargePrecision() {
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("khanhpham")).thenReturn(Optional.of(user));
+
+        // Positive-to-negative flip & zero tx count change on 31-to-30 month boundary
+        LocalDate may31 = LocalDate.of(2026, 5, 31);
+        stubPeriodMetrics(1L, LocalDate.of(2026, 5, 1), LocalDate.of(2026, 5, 31), "100.00", "150.00", 5L);
+        stubPeriodMetrics(1L, LocalDate.of(2026, 4, 1), LocalDate.of(2026, 4, 30), "200.00", "100.00", 5L);
+
+        PeriodComparisonResponse flipResponse = analyticsService.getPeriodComparison(
+                "khanhpham", AnalyticsPeriod.MONTHLY, may31);
+        assertDelta(flipResponse.getNetCashFlow(), "-50.00", "100.00", "-150.00", "-150.00");
+        assertDelta(flipResponse.getSavingsRate(), "-50.00", "50.00", "-100.00", "-200.00");
+        assertThat(flipResponse.getTransactionCountChange()).isZero();
+
+        // Leap-day MONTHLY with 0 income / negative cash flow in previous period
+        LocalDate leapDay = LocalDate.of(2024, 2, 29);
+        stubPeriodMetrics(1L, LocalDate.of(2024, 2, 1), LocalDate.of(2024, 2, 29), "200.00", "100.00", 4L);
+        stubPeriodMetrics(1L, LocalDate.of(2024, 1, 1), LocalDate.of(2024, 1, 31), "0.00", "100.00", 2L);
+
+        PeriodComparisonResponse zeroIncomePrev = analyticsService.getPeriodComparison(
+                "khanhpham", AnalyticsPeriod.MONTHLY, leapDay);
+        assertThat(zeroIncomePrev.getPreviousPeriod().getStartDate()).isEqualTo(LocalDate.of(2024, 1, 1));
+        assertThat(zeroIncomePrev.getPreviousPeriod().getEndDate()).isEqualTo(LocalDate.of(2024, 1, 31));
+        assertDelta(zeroIncomePrev.getNetCashFlow(), "100.00", "-100.00", "200.00", "200.00");
+        assertDelta(zeroIncomePrev.getSavingsRate(), "50.00", "0.00", "50.00", "0.00");
+
+        // Sub-cent previous normalization (-0.004 -> 0.00) & large NUMERIC(18,2) precision without overflow
+        LocalDate feb10 = LocalDate.of(2026, 2, 10);
+        stubPeriodMetrics(1L, LocalDate.of(2026, 2, 1), LocalDate.of(2026, 2, 28), "9999999999999999.99", "0.00", 1L);
+        stubPeriodMetrics(1L, LocalDate.of(2026, 1, 1), LocalDate.of(2026, 1, 31), "0.01", "-0.004", 1L);
+
+        PeriodComparisonResponse precisionResponse = analyticsService.getPeriodComparison(
+                "khanhpham", AnalyticsPeriod.MONTHLY, feb10);
+        assertDelta(precisionResponse.getExpense(), "0.00", "0.00", "0.00", "0.00");
+        assertDelta(
+                precisionResponse.getIncome(),
+                "9999999999999999.99",
+                "0.01",
+                "9999999999999999.98",
+                "99999999999999999800.00");
+    }
+
+    @Test
+    void getPeriodComparison_yearBoundsGuard_rejectsOverflowAndAcceptsEarliestValidPeriods() {
+        String expectedMessage = "Comparison date must keep current and previous periods within years 0001 to 9999";
+
+        assertThatThrownBy(() -> analyticsService.getPeriodComparison("khanhpham", AnalyticsPeriod.MONTHLY, LocalDate.MIN))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage(expectedMessage);
+        assertThatThrownBy(() -> analyticsService.getPeriodComparison("khanhpham", AnalyticsPeriod.YEARLY, LocalDate.MIN))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage(expectedMessage);
+        assertThatThrownBy(() -> analyticsService.getPeriodComparison("khanhpham", AnalyticsPeriod.MONTHLY, LocalDate.MAX))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage(expectedMessage);
+        assertThatThrownBy(() -> analyticsService.getPeriodComparison("khanhpham", AnalyticsPeriod.YEARLY, LocalDate.MAX))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage(expectedMessage);
+        assertThatThrownBy(() -> analyticsService.getPeriodComparison(
+                "khanhpham", AnalyticsPeriod.MONTHLY, LocalDate.of(1, 1, 15)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage(expectedMessage);
+        assertThatThrownBy(() -> analyticsService.getPeriodComparison(
+                "khanhpham", AnalyticsPeriod.YEARLY, LocalDate.of(1, 6, 1)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage(expectedMessage);
+
+        verifyNoInteractions(usersRepository, transactionsRepository);
+
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("khanhpham")).thenReturn(Optional.of(user));
+        stubPeriodMetrics(1L, LocalDate.of(1, 2, 1), LocalDate.of(1, 2, 28), "100.00", "50.00", 1L);
+        stubPeriodMetrics(1L, LocalDate.of(1, 1, 1), LocalDate.of(1, 1, 31), "80.00", "40.00", 1L);
+
+        PeriodComparisonResponse earliestMonthly = analyticsService.getPeriodComparison(
+                "khanhpham", AnalyticsPeriod.MONTHLY, LocalDate.of(1, 2, 1));
+        assertThat(earliestMonthly.getCurrentPeriod().getStartDate()).isEqualTo(LocalDate.of(1, 2, 1));
+        assertThat(earliestMonthly.getCurrentPeriod().getEndDate()).isEqualTo(LocalDate.of(1, 2, 28));
+        assertThat(earliestMonthly.getPreviousPeriod().getStartDate()).isEqualTo(LocalDate.of(1, 1, 1));
+        assertThat(earliestMonthly.getPreviousPeriod().getEndDate()).isEqualTo(LocalDate.of(1, 1, 31));
+
+        stubPeriodMetrics(1L, LocalDate.of(2, 1, 1), LocalDate.of(2, 12, 31), "500.00", "200.00", 3L);
+        stubPeriodMetrics(1L, LocalDate.of(1, 1, 1), LocalDate.of(1, 12, 31), "400.00", "150.00", 2L);
+
+        PeriodComparisonResponse earliestYearly = analyticsService.getPeriodComparison(
+                "khanhpham", AnalyticsPeriod.YEARLY, LocalDate.of(2, 1, 1));
+        assertThat(earliestYearly.getCurrentPeriod().getStartDate()).isEqualTo(LocalDate.of(2, 1, 1));
+        assertThat(earliestYearly.getCurrentPeriod().getEndDate()).isEqualTo(LocalDate.of(2, 12, 31));
+        assertThat(earliestYearly.getPreviousPeriod().getStartDate()).isEqualTo(LocalDate.of(1, 1, 1));
+        assertThat(earliestYearly.getPreviousPeriod().getEndDate()).isEqualTo(LocalDate.of(1, 12, 31));
+    }
+
+    private void stubPeriodMetrics(
+            Long userId,
+            LocalDate start,
+            LocalDate end,
+            String income,
+            String expense,
+            long transactionCount) {
+        when(transactionsRepository.sumAmountByUserAndOptionalCategoryAndDateBetween(
+                userId, null, CategoryType.INCOME, start, end))
+                .thenReturn(new BigDecimal(income));
+        when(transactionsRepository.sumAmountByUserAndOptionalCategoryAndDateBetween(
+                userId, null, CategoryType.EXPENSE, start, end))
+                .thenReturn(new BigDecimal(expense));
+        when(transactionsRepository.countByUserIdAndTransactionDateBetweenAndDeletedAtIsNull(
+                userId, start, end))
+                .thenReturn(transactionCount);
+    }
+
+    private void assertDelta(
+            ComparisonMetricDelta delta,
+            String expectedCurrent,
+            String expectedPrevious,
+            String expectedChange,
+            String expectedPercentageChange) {
+        assertThat(delta.getCurrent()).isEqualTo(new BigDecimal(expectedCurrent));
+        assertThat(delta.getPrevious()).isEqualTo(new BigDecimal(expectedPrevious));
+        assertThat(delta.getChange()).isEqualTo(new BigDecimal(expectedChange));
+        assertThat(delta.getPercentageChange()).isEqualTo(new BigDecimal(expectedPercentageChange));
     }
 
     private record TestDailyCashFlowProjection(
