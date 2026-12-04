@@ -1,7 +1,9 @@
 package com.khanhpham.financetracker.controller;
 
 import com.khanhpham.financetracker.dto.response.AnalyticsSummaryResponse;
+import com.khanhpham.financetracker.dto.response.CategoryAnalyticsResponse;
 import com.khanhpham.financetracker.model.enums.AnalyticsPeriod;
+import com.khanhpham.financetracker.model.enums.CategoryType;
 import com.khanhpham.financetracker.service.AnalyticsService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -30,6 +32,17 @@ public class AnalyticsController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
         String username = extractUsername(authentication);
         AnalyticsSummaryResponse response = analyticsService.getSummary(username, period, startDate, endDate);
+        return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/categories")
+    public ResponseEntity<CategoryAnalyticsResponse> getCategoryBreakdown(
+            Authentication authentication,
+            @RequestParam(required = false) CategoryType type,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
+        String username = extractUsername(authentication);
+        CategoryAnalyticsResponse response = analyticsService.getCategoryBreakdown(username, type, startDate, endDate);
         return ResponseEntity.ok(response);
     }
 

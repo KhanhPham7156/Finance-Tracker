@@ -12,7 +12,7 @@ Track financial accounts, categorize income and expenses, monitor budgets in rea
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?style=flat-square)](https://www.typescriptlang.org/)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?style=flat-square)](https://www.postgresql.org/)
 [![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?style=flat-square)](https://www.docker.com/)
-[![Tests](https://img.shields.io/badge/Backend_Tests-323_Passing-2EA44F?style=flat-square)](#testing)
+[![Tests](https://img.shields.io/badge/Backend_Tests-336_Passing-2EA44F?style=flat-square)](#testing)
 
 [Features](#key-features) |
 [Architecture](#architecture) |
@@ -98,7 +98,7 @@ Finance-Tracker/
 │   │   ├── security/                 # JWT utils, filters, UserDetails, RateLimitingFilter
 │   │   ├── service/                  # Service interfaces & @Transactional implementations
 │   │   └── util/                     # Entity <-> DTO mappers & seed data
-│   ├── src/test/                     # 323 unit, MockMvc & integration tests
+│   ├── src/test/                     # 336 unit, MockMvc & integration tests
 │   └── Dockerfile                    # Multi-stage Java 21 container build
 ├── frontend/                         # React 19 + TypeScript + Vite SPA
 │   └── src/
@@ -178,7 +178,7 @@ All endpoints are prefixed with `/api/v1` and return consistent DTOs and structu
 | **Categories** | `/api/v1/categories` | Flat & tree listing (`tree=true`, `type`), custom CRUD, cascade soft-delete |
 | **Transactions** | `/api/v1/transactions` | Full CRUD, multi-criteria filtering, search, pagination, automatic balance sync |
 | **Budgets** | `/api/v1/budgets` | Active budget listing, CRUD (`DAILY`/`WEEKLY`/`MONTHLY`/`YEARLY`), live progress & threshold alerts |
-| **Analytics** | `/api/v1/analytics` | Cash-flow summary (`DAILY`/`WEEKLY`/`MONTHLY`/`YEARLY` or custom date range): income, expense, net cash flow, savings rate |
+| **Analytics** | `/api/v1/analytics` | Cash-flow summary (`DAILY`/`WEEKLY`/`MONTHLY`/`YEARLY` or custom date range) & category breakdown (%) by `INCOME`/`EXPENSE` |
 | **Admin** | `/api/v1/admin` | `ROLE_ADMIN` user lifecycle, cross-user accounts, default categories CRUD & seeding |
 
 Full endpoint reference and error contract: [`docs/api.md`](./docs/api.md)
@@ -187,7 +187,7 @@ Full endpoint reference and error contract: [`docs/api.md`](./docs/api.md)
 
 ## Testing
 
-The backend includes **323 active automated tests** covering Service business logic, MockMvc HTTP/validation/security boundaries (`401`/`403`/`404`/`409`/`400`), and event-driven balance recalculation.
+The backend includes **336 active automated tests** covering Service business logic, MockMvc HTTP/validation/security boundaries (`401`/`403`/`404`/`409`/`400`), and event-driven balance recalculation.
 
 ```bash
 # Run all backend tests
