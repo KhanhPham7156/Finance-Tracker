@@ -1,6 +1,7 @@
 package com.khanhpham.financetracker.controller;
 
 import com.khanhpham.financetracker.dto.response.AnalyticsSummaryResponse;
+import com.khanhpham.financetracker.dto.response.BalanceHistoryResponse;
 import com.khanhpham.financetracker.dto.response.CategoryAnalyticsResponse;
 import com.khanhpham.financetracker.model.enums.AnalyticsPeriod;
 import com.khanhpham.financetracker.model.enums.CategoryType;
@@ -43,6 +44,19 @@ public class AnalyticsController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
         String username = extractUsername(authentication);
         CategoryAnalyticsResponse response = analyticsService.getCategoryBreakdown(username, type, startDate, endDate);
+        return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/balance-history")
+    public ResponseEntity<BalanceHistoryResponse> getBalanceHistory(
+            Authentication authentication,
+            @RequestParam(required = false) Long accountId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
+            @RequestParam(required = false) AnalyticsPeriod interval) {
+        String username = extractUsername(authentication);
+        BalanceHistoryResponse response = analyticsService.getBalanceHistory(
+                username, accountId, startDate, endDate, interval);
         return ResponseEntity.ok(response);
     }
 

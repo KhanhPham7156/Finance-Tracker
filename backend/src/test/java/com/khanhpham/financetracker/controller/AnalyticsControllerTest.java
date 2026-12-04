@@ -2,8 +2,11 @@ package com.khanhpham.financetracker.controller;
 
 import com.khanhpham.financetracker.config.SecurityConfig;
 import com.khanhpham.financetracker.dto.response.AnalyticsSummaryResponse;
+import com.khanhpham.financetracker.dto.response.BalanceHistoryPoint;
+import com.khanhpham.financetracker.dto.response.BalanceHistoryResponse;
 import com.khanhpham.financetracker.dto.response.CategoryAnalyticsResponse;
 import com.khanhpham.financetracker.dto.response.CategoryBreakdownItem;
+import com.khanhpham.financetracker.exception.AccountNotFoundException;
 import com.khanhpham.financetracker.exception.UsernameNotFoundException;
 import com.khanhpham.financetracker.model.enums.AnalyticsPeriod;
 import com.khanhpham.financetracker.model.enums.CategoryType;
@@ -322,5 +325,105 @@ class AnalyticsControllerTest {
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404))
                 .andExpect(jsonPath("$.message").value("User not found with username: missing"));
+    }
+
+    @Test
+    void getBalanceHistory_noQueryParams_returnsOkWithDefaults() throws Exception {
+        BalanceHistoryResponse response = BalanceHistoryResponse.builder()
+                .accountId(null)
+                .accountName(null)
+                .interval(AnalyticsPeriod.DAILY)
+                .startDate(LocalDate.of(2026, 12, 1))
+                .endDate(LocalDate.of(2026, 12, 31))
+                .currencyCode("VND")
+                .openingBalance(new BigDecimal("10000000.00"))
+                .closingBalance(new BigDecimal("12000000.00"))
+                .netChange(new BigDecimal("2000000.00"))
+                .points(List.of(
+                        BalanceHistoryPoint.builder()
+                                .date(LocalDate.of(2026, 12, 1))
+                                .periodStart(LocalDate.of(2026, 12, 1))
+                                .periodEnd(LocalDate.of(2026, 12, 1))
+                                .balance(new BigDecimal("10500000.00"))
+                                .income(new BigDecimal("500000.00"))
+                                .expense(new BigDecimal("0.00"))
+                                .netChange(new BigDecimal("500000.00"))
+                                .build()
+                ))
+                .build();
+
+        when(analyticsService.getBalanceHistory("khanhpham", null, null, null, null))
+                .thenReturn(response);
+
+        mockMvc.perform(get("/api/v1/analytics/balance-history")
+                        .principal(new UsernamePasswordAuthenticationToken("khanhpham", null, List.of())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.interval").value("DAILY"))
+                .andExpect(jsonPath("$.currencyCode").value("VND"))
+                .andExpect(jsonPath("$.openingBalance").value(10000000.00))
+                .andExpect(jsonPath("$.closingBalance").value(12000000.00))
+                .andExpect(jsonPath("$.netChange").value(2000000.00))
+                .andExpect(jsonPath("$.points[0].date").value("2026-12-01"))
+                .andExpect(jsonPath("$.points[0].balance").value(10500000.00));
+
+        verify(analyticsService).getBalanceHistory("khanhpham", null, null, null, null);
+    }
+
+    @Test
+    void getBalanceHistory_withAllParams_forwardsParamsToService() throws Exception {
+        LocalDate start = LocalDate.of(2026, 1, 1);
+        LocalDate end = LocalDate.of(2026, 3, 31);
+        BalanceHistoryResponse response = BalanceHistoryResponse.builder()
+                .accountId(5L)
+                .accountName("Main Bank")
+                .interval(AnalyticsPeriod.MONTHLY)
+                .startDate(start)
+                .endDate(end)
+                .currencyCode("USD")
+                .openingBalance(new BigDecimal("1000.00"))
+                .closingBalance(new BigDecimal("1500.00"))
+                .netChange(new BigDecimal("500.00"))
+                .points(List.of())
+                .build();
+
+        when(analyticsService.getBalanceHistory("khanhpham", 5L, start, end, AnalyticsPeriod.MONTHLY))
+                .thenReturn(response);
+
+        mockMvc.perform(get("/api/v1/analytics/balance-history")
+                        .param("accountId", "5")
+                        .param("startDate", "2026-01-01")
+                        .param("endDate", "2026-03-31")
+                        .param("interval", "MONTHLY")
+                        .principal(new UsernamePasswordAuthenticationToken("khanhpham", null, List.of())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accountId").value(5))
+                .andExpect(jsonPath("$.accountName").value("Main Bank"))
+                .andExpect(jsonPath("$.interval").value("MONTHLY"))
+                .andExpect(jsonPath("$.currencyCode").value("USD"));
+
+        verify(analyticsService).getBalanceHistory("khanhpham", 5L, start, end, AnalyticsPeriod.MONTHLY);
+    }
+
+    @Test
+    void getBalanceHistory_invalidInterval_returnsBadRequest() throws Exception {
+        mockMvc.perform(get("/api/v1/analytics/balance-history")
+                        .param("interval", "HOURLY")
+                        .principal(new UsernamePasswordAuthenticationToken("khanhpham", null, List.of())))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value("Invalid value for parameter 'interval'"));
+    }
+
+    @Test
+    void getBalanceHistory_accountNotFound_returnsNotFound() throws Exception {
+        when(analyticsService.getBalanceHistory("khanhpham", 99L, null, null, null))
+                .thenThrow(new AccountNotFoundException("Account not found with id: 99"));
+
+        mockMvc.perform(get("/api/v1/analytics/balance-history")
+                        .param("accountId", "99")
+                        .principal(new UsernamePasswordAuthenticationToken("khanhpham", null, List.of())))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.message").value("Account not found with id: 99"));
     }
 }

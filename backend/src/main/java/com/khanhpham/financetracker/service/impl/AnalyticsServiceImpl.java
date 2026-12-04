@@ -1,12 +1,17 @@
 package com.khanhpham.financetracker.service.impl;
 
 import com.khanhpham.financetracker.dto.response.AnalyticsSummaryResponse;
+import com.khanhpham.financetracker.dto.response.BalanceHistoryPoint;
+import com.khanhpham.financetracker.dto.response.BalanceHistoryResponse;
 import com.khanhpham.financetracker.dto.response.CategoryAnalyticsResponse;
 import com.khanhpham.financetracker.dto.response.CategoryBreakdownItem;
+import com.khanhpham.financetracker.exception.AccountNotFoundException;
 import com.khanhpham.financetracker.exception.UsernameNotFoundException;
+import com.khanhpham.financetracker.model.Accounts;
 import com.khanhpham.financetracker.model.Users;
 import com.khanhpham.financetracker.model.enums.AnalyticsPeriod;
 import com.khanhpham.financetracker.model.enums.CategoryType;
+import com.khanhpham.financetracker.repository.AccountsRepository;
 import com.khanhpham.financetracker.repository.TransactionsRepository;
 import com.khanhpham.financetracker.repository.UsersRepository;
 import com.khanhpham.financetracker.service.AnalyticsService;
@@ -19,8 +24,11 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -34,6 +42,7 @@ public class AnalyticsServiceImpl implements AnalyticsService {
 
     private final UsersRepository usersRepository;
     private final TransactionsRepository transactionsRepository;
+    private final AccountsRepository accountsRepository;
 
     @Override
     public AnalyticsSummaryResponse getSummary(
@@ -130,6 +139,143 @@ public class AnalyticsServiceImpl implements AnalyticsService {
                 .build();
     }
 
+    @Override
+    public BalanceHistoryResponse getBalanceHistory(
+            String username,
+            Long accountId,
+            LocalDate startDate,
+            LocalDate endDate,
+            AnalyticsPeriod interval) {
+        return getBalanceHistory(username, accountId, startDate, endDate, interval, LocalDate.now());
+    }
+
+    BalanceHistoryResponse getBalanceHistory(
+            String username,
+            Long accountId,
+            LocalDate startDate,
+            LocalDate endDate,
+            AnalyticsPeriod interval,
+            LocalDate referenceDate) {
+        ResolvedRange range = resolveDateRange(AnalyticsPeriod.MONTHLY, startDate, endDate, referenceDate);
+        AnalyticsPeriod effectiveInterval = interval != null ? interval : AnalyticsPeriod.DAILY;
+
+        Users user = usersRepository.findByUsernameAndDeletedAtIsNull(username)
+                .orElseThrow(() -> new UsernameNotFoundException("User not found with username: " + username));
+
+        AccountScope scope = resolveAccountScope(user, accountId);
+
+        BigDecimal netBeforeRange = normalizeAmount(
+                transactionsRepository.sumSignedNetAmountByUserAndOptionalAccountBeforeDate(
+                        user.getId(), accountId, range.startDate()));
+        BigDecimal openingBalance = scope.initialBalance().add(netBeforeRange).setScale(2, RoundingMode.HALF_UP);
+
+        Map<LocalDate, TransactionsRepository.DailyCashFlowProjection> cashFlowByDate =
+                transactionsRepository.findDailyCashFlowByUserAndOptionalAccountAndDateBetween(
+                                user.getId(), accountId, range.startDate(), range.endDate())
+                        .stream()
+                        .collect(Collectors.toMap(
+                                TransactionsRepository.DailyCashFlowProjection::getTransactionDate,
+                                p -> p));
+
+        List<BalanceHistoryPoint> points = buildBalanceHistoryPoints(
+                range.startDate(), range.endDate(), effectiveInterval, openingBalance, cashFlowByDate);
+
+        BigDecimal closingBalance = points.isEmpty()
+                ? openingBalance
+                : points.get(points.size() - 1).getBalance();
+        BigDecimal netChange = closingBalance.subtract(openingBalance).setScale(2, RoundingMode.HALF_UP);
+
+        log.debug("Computed balance history for user={} accountId={} interval={} range=[{}..{}] points={}",
+                username, accountId, effectiveInterval, range.startDate(), range.endDate(), points.size());
+
+        return BalanceHistoryResponse.builder()
+                .accountId(scope.accountId())
+                .accountName(scope.accountName())
+                .interval(effectiveInterval)
+                .startDate(range.startDate())
+                .endDate(range.endDate())
+                .currencyCode(scope.currencyCode())
+                .openingBalance(openingBalance)
+                .closingBalance(closingBalance)
+                .netChange(netChange)
+                .points(points)
+                .build();
+    }
+
+    private AccountScope resolveAccountScope(Users user, Long accountId) {
+        if (accountId != null) {
+            Accounts account = accountsRepository.findByIdAndUserIdAndDeletedAtIsNull(accountId, user.getId())
+                    .orElseThrow(() -> new AccountNotFoundException("Account not found with id: " + accountId));
+            String currency = resolveCurrencyCode(
+                    account.getCurrencyCode() != null && !account.getCurrencyCode().isBlank()
+                            ? account.getCurrencyCode()
+                            : user.getDefaultCurrency());
+            return new AccountScope(account.getId(), account.getName(), normalizeAmount(account.getInitialBalance()), currency);
+        }
+
+        BigDecimal totalInitial = accountsRepository.findByUserIdAndDeletedAtIsNull(user.getId()).stream()
+                .map(a -> normalizeAmount(a.getInitialBalance()))
+                .reduce(ZERO_SCALED, BigDecimal::add)
+                .setScale(2, RoundingMode.HALF_UP);
+        return new AccountScope(null, null, totalInitial, resolveCurrencyCode(user.getDefaultCurrency()));
+    }
+
+    private List<BalanceHistoryPoint> buildBalanceHistoryPoints(
+            LocalDate startDate,
+            LocalDate endDate,
+            AnalyticsPeriod interval,
+            BigDecimal openingBalance,
+            Map<LocalDate, TransactionsRepository.DailyCashFlowProjection> cashFlowByDate) {
+        List<BalanceHistoryPoint> points = new ArrayList<>();
+        BigDecimal runningBalance = openingBalance;
+        LocalDate cursor = startDate;
+
+        while (!cursor.isAfter(endDate)) {
+            LocalDate bucketEnd = resolveBucketEnd(cursor, endDate, interval);
+            BigDecimal bucketIncome = ZERO_SCALED;
+            BigDecimal bucketExpense = ZERO_SCALED;
+
+            LocalDate day = cursor;
+            while (!day.isAfter(bucketEnd)) {
+                TransactionsRepository.DailyCashFlowProjection daily = cashFlowByDate.get(day);
+                if (daily != null) {
+                    bucketIncome = bucketIncome.add(normalizeAmount(daily.getTotalIncome()));
+                    bucketExpense = bucketExpense.add(normalizeAmount(daily.getTotalExpense()));
+                }
+                day = day.plusDays(1);
+            }
+
+            bucketIncome = bucketIncome.setScale(2, RoundingMode.HALF_UP);
+            bucketExpense = bucketExpense.setScale(2, RoundingMode.HALF_UP);
+            BigDecimal bucketNetChange = bucketIncome.subtract(bucketExpense).setScale(2, RoundingMode.HALF_UP);
+            runningBalance = runningBalance.add(bucketNetChange).setScale(2, RoundingMode.HALF_UP);
+
+            points.add(BalanceHistoryPoint.builder()
+                    .date(bucketEnd)
+                    .periodStart(cursor)
+                    .periodEnd(bucketEnd)
+                    .balance(runningBalance)
+                    .income(bucketIncome)
+                    .expense(bucketExpense)
+                    .netChange(bucketNetChange)
+                    .build());
+
+            cursor = bucketEnd.plusDays(1);
+        }
+
+        return points;
+    }
+
+    private LocalDate resolveBucketEnd(LocalDate bucketStart, LocalDate rangeEnd, AnalyticsPeriod interval) {
+        LocalDate rawEnd = switch (interval) {
+            case DAILY -> bucketStart;
+            case WEEKLY -> bucketStart.with(DayOfWeek.SUNDAY);
+            case MONTHLY -> bucketStart.withDayOfMonth(bucketStart.lengthOfMonth());
+            case YEARLY -> bucketStart.withDayOfYear(bucketStart.lengthOfYear());
+        };
+        return rawEnd.isAfter(rangeEnd) ? rangeEnd : rawEnd;
+    }
+
     private CategoryBreakdownItem toBreakdownItem(
             TransactionsRepository.CategoryBreakdownProjection projection,
             BigDecimal totalAmount) {
@@ -208,5 +354,12 @@ public class AnalyticsServiceImpl implements AnalyticsService {
             AnalyticsPeriod effectivePeriod,
             LocalDate startDate,
             LocalDate endDate) {
+    }
+
+    private record AccountScope(
+            Long accountId,
+            String accountName,
+            BigDecimal initialBalance,
+            String currencyCode) {
     }
 }

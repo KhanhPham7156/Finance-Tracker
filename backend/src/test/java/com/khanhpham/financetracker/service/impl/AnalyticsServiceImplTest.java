@@ -1,12 +1,17 @@
 package com.khanhpham.financetracker.service.impl;
 
 import com.khanhpham.financetracker.dto.response.AnalyticsSummaryResponse;
+import com.khanhpham.financetracker.dto.response.BalanceHistoryPoint;
+import com.khanhpham.financetracker.dto.response.BalanceHistoryResponse;
 import com.khanhpham.financetracker.dto.response.CategoryAnalyticsResponse;
 import com.khanhpham.financetracker.dto.response.CategoryBreakdownItem;
+import com.khanhpham.financetracker.exception.AccountNotFoundException;
 import com.khanhpham.financetracker.exception.UsernameNotFoundException;
+import com.khanhpham.financetracker.model.Accounts;
 import com.khanhpham.financetracker.model.Users;
 import com.khanhpham.financetracker.model.enums.AnalyticsPeriod;
 import com.khanhpham.financetracker.model.enums.CategoryType;
+import com.khanhpham.financetracker.repository.AccountsRepository;
 import com.khanhpham.financetracker.repository.TransactionsRepository;
 import com.khanhpham.financetracker.repository.UsersRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -35,6 +40,9 @@ class AnalyticsServiceImplTest {
 
     @Mock
     private TransactionsRepository transactionsRepository;
+
+    @Mock
+    private AccountsRepository accountsRepository;
 
     @InjectMocks
     private AnalyticsServiceImpl analyticsService;
@@ -542,6 +550,211 @@ class AnalyticsServiceImplTest {
 
         verify(usersRepository).findByUsernameAndDeletedAtIsNull("missing");
         verifyNoInteractions(transactionsRepository);
+    }
+
+    @Test
+    void getBalanceHistory_netWorthDaily_aggregatesAllAccountsAndAccumulatesBalance() {
+        LocalDate start = LocalDate.of(2026, 12, 1);
+        LocalDate end = LocalDate.of(2026, 12, 3);
+
+        Accounts cash = Accounts.builder().id(10L).name("Cash").currencyCode("VND")
+                .initialBalance(new BigDecimal("1000.00")).build();
+        Accounts bank = Accounts.builder().id(11L).name("Bank").currencyCode("VND")
+                .initialBalance(new BigDecimal("4000.00")).build();
+
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("khanhpham")).thenReturn(Optional.of(user));
+        when(accountsRepository.findByUserIdAndDeletedAtIsNull(1L)).thenReturn(List.of(cash, bank));
+        when(transactionsRepository.sumSignedNetAmountByUserAndOptionalAccountBeforeDate(1L, null, start))
+                .thenReturn(new BigDecimal("500.00"));
+        when(transactionsRepository.findDailyCashFlowByUserAndOptionalAccountAndDateBetween(1L, null, start, end))
+                .thenReturn(List.of(
+                        new TestDailyCashFlowProjection(LocalDate.of(2026, 12, 1), new BigDecimal("200.00"), new BigDecimal("50.00")),
+                        new TestDailyCashFlowProjection(LocalDate.of(2026, 12, 3), BigDecimal.ZERO, new BigDecimal("100.00"))
+                ));
+
+        BalanceHistoryResponse response = analyticsService.getBalanceHistory(
+                "khanhpham", null, start, end, AnalyticsPeriod.DAILY, LocalDate.of(2026, 12, 4));
+
+        assertThat(response.getAccountId()).isNull();
+        assertThat(response.getAccountName()).isNull();
+        assertThat(response.getInterval()).isEqualTo(AnalyticsPeriod.DAILY);
+        assertThat(response.getStartDate()).isEqualTo(start);
+        assertThat(response.getEndDate()).isEqualTo(end);
+        assertThat(response.getCurrencyCode()).isEqualTo("VND");
+        assertThat(response.getOpeningBalance()).isEqualByComparingTo("5500.00");
+        assertThat(response.getClosingBalance()).isEqualByComparingTo("5550.00");
+        assertThat(response.getNetChange()).isEqualByComparingTo("50.00");
+        assertThat(response.getPoints()).hasSize(3);
+
+        BalanceHistoryPoint day1 = response.getPoints().get(0);
+        assertThat(day1.getDate()).isEqualTo(LocalDate.of(2026, 12, 1));
+        assertThat(day1.getIncome()).isEqualByComparingTo("200.00");
+        assertThat(day1.getExpense()).isEqualByComparingTo("50.00");
+        assertThat(day1.getNetChange()).isEqualByComparingTo("150.00");
+        assertThat(day1.getBalance()).isEqualByComparingTo("5650.00");
+
+        BalanceHistoryPoint day2 = response.getPoints().get(1);
+        assertThat(day2.getDate()).isEqualTo(LocalDate.of(2026, 12, 2));
+        assertThat(day2.getNetChange()).isEqualByComparingTo("0.00");
+        assertThat(day2.getBalance()).isEqualByComparingTo("5650.00");
+
+        BalanceHistoryPoint day3 = response.getPoints().get(2);
+        assertThat(day3.getDate()).isEqualTo(LocalDate.of(2026, 12, 3));
+        assertThat(day3.getExpense()).isEqualByComparingTo("100.00");
+        assertThat(day3.getBalance()).isEqualByComparingTo("5550.00");
+    }
+
+    @Test
+    void getBalanceHistory_singleAccountWeekly_bucketsByCalendarWeekAndUsesAccountCurrency() {
+        // 2026-12-04 is Friday; 2026-12-06 is Sunday; 2026-12-07..2026-12-10 is next week
+        LocalDate start = LocalDate.of(2026, 12, 4);
+        LocalDate end = LocalDate.of(2026, 12, 10);
+
+        Accounts usdAccount = Accounts.builder().id(10L).name("USD Checking").currencyCode("USD")
+                .initialBalance(new BigDecimal("1000.00")).build();
+
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("khanhpham")).thenReturn(Optional.of(user));
+        when(accountsRepository.findByIdAndUserIdAndDeletedAtIsNull(10L, 1L)).thenReturn(Optional.of(usdAccount));
+        when(transactionsRepository.sumSignedNetAmountByUserAndOptionalAccountBeforeDate(1L, 10L, start))
+                .thenReturn(BigDecimal.ZERO);
+        when(transactionsRepository.findDailyCashFlowByUserAndOptionalAccountAndDateBetween(1L, 10L, start, end))
+                .thenReturn(List.of(
+                        new TestDailyCashFlowProjection(LocalDate.of(2026, 12, 5), new BigDecimal("300.00"), BigDecimal.ZERO),
+                        new TestDailyCashFlowProjection(LocalDate.of(2026, 12, 8), BigDecimal.ZERO, new BigDecimal("120.00"))
+                ));
+
+        BalanceHistoryResponse response = analyticsService.getBalanceHistory(
+                "khanhpham", 10L, start, end, AnalyticsPeriod.WEEKLY, LocalDate.of(2026, 12, 4));
+
+        assertThat(response.getAccountId()).isEqualTo(10L);
+        assertThat(response.getAccountName()).isEqualTo("USD Checking");
+        assertThat(response.getCurrencyCode()).isEqualTo("USD");
+        assertThat(response.getInterval()).isEqualTo(AnalyticsPeriod.WEEKLY);
+        assertThat(response.getPoints()).hasSize(2);
+
+        BalanceHistoryPoint week1 = response.getPoints().get(0);
+        assertThat(week1.getPeriodStart()).isEqualTo(LocalDate.of(2026, 12, 4));
+        assertThat(week1.getPeriodEnd()).isEqualTo(LocalDate.of(2026, 12, 6));
+        assertThat(week1.getDate()).isEqualTo(LocalDate.of(2026, 12, 6));
+        assertThat(week1.getBalance()).isEqualByComparingTo("1300.00");
+
+        BalanceHistoryPoint week2 = response.getPoints().get(1);
+        assertThat(week2.getPeriodStart()).isEqualTo(LocalDate.of(2026, 12, 7));
+        assertThat(week2.getPeriodEnd()).isEqualTo(LocalDate.of(2026, 12, 10));
+        assertThat(week2.getBalance()).isEqualByComparingTo("1180.00");
+        assertThat(response.getClosingBalance()).isEqualByComparingTo("1180.00");
+    }
+
+    @Test
+    void getBalanceHistory_monthlyAndYearlyIntervals_bucketCorrectly() {
+        LocalDate start = LocalDate.of(2025, 12, 15);
+        LocalDate end = LocalDate.of(2026, 2, 10);
+
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("khanhpham")).thenReturn(Optional.of(user));
+        when(accountsRepository.findByUserIdAndDeletedAtIsNull(1L)).thenReturn(List.of());
+        when(transactionsRepository.sumSignedNetAmountByUserAndOptionalAccountBeforeDate(1L, null, start))
+                .thenReturn(BigDecimal.ZERO);
+        when(transactionsRepository.findDailyCashFlowByUserAndOptionalAccountAndDateBetween(1L, null, start, end))
+                .thenReturn(List.of(
+                        new TestDailyCashFlowProjection(LocalDate.of(2025, 12, 20), new BigDecimal("100.00"), BigDecimal.ZERO),
+                        new TestDailyCashFlowProjection(LocalDate.of(2026, 1, 15), new BigDecimal("200.00"), BigDecimal.ZERO)
+                ));
+
+        BalanceHistoryResponse monthly = analyticsService.getBalanceHistory(
+                "khanhpham", null, start, end, AnalyticsPeriod.MONTHLY, LocalDate.of(2026, 2, 10));
+        assertThat(monthly.getPoints()).hasSize(3);
+        assertThat(monthly.getPoints().get(0).getPeriodEnd()).isEqualTo(LocalDate.of(2025, 12, 31));
+        assertThat(monthly.getPoints().get(1).getPeriodEnd()).isEqualTo(LocalDate.of(2026, 1, 31));
+        assertThat(monthly.getPoints().get(2).getPeriodEnd()).isEqualTo(LocalDate.of(2026, 2, 10));
+
+        BalanceHistoryResponse yearly = analyticsService.getBalanceHistory(
+                "khanhpham", null, start, end, AnalyticsPeriod.YEARLY, LocalDate.of(2026, 2, 10));
+        assertThat(yearly.getPoints()).hasSize(2);
+        assertThat(yearly.getPoints().get(0).getPeriodEnd()).isEqualTo(LocalDate.of(2025, 12, 31));
+        assertThat(yearly.getPoints().get(0).getBalance()).isEqualByComparingTo("100.00");
+        assertThat(yearly.getPoints().get(1).getPeriodEnd()).isEqualTo(LocalDate.of(2026, 2, 10));
+        assertThat(yearly.getPoints().get(1).getBalance()).isEqualByComparingTo("300.00");
+    }
+
+    @Test
+    void getBalanceHistory_whenNoDatesOrIntervalProvided_defaultsToCurrentMonthAndDaily() {
+        LocalDate referenceDate = LocalDate.of(2026, 2, 15);
+        LocalDate expectedStart = LocalDate.of(2026, 2, 1);
+        LocalDate expectedEnd = LocalDate.of(2026, 2, 28);
+
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("khanhpham")).thenReturn(Optional.of(user));
+        when(accountsRepository.findByUserIdAndDeletedAtIsNull(1L)).thenReturn(List.of());
+        when(transactionsRepository.sumSignedNetAmountByUserAndOptionalAccountBeforeDate(1L, null, expectedStart))
+                .thenReturn(BigDecimal.ZERO);
+        when(transactionsRepository.findDailyCashFlowByUserAndOptionalAccountAndDateBetween(1L, null, expectedStart, expectedEnd))
+                .thenReturn(List.of());
+
+        BalanceHistoryResponse response = analyticsService.getBalanceHistory(
+                "khanhpham", null, null, null, null, referenceDate);
+
+        assertThat(response.getInterval()).isEqualTo(AnalyticsPeriod.DAILY);
+        assertThat(response.getStartDate()).isEqualTo(expectedStart);
+        assertThat(response.getEndDate()).isEqualTo(expectedEnd);
+        assertThat(response.getPoints()).hasSize(28);
+        assertThat(response.getOpeningBalance()).isEqualByComparingTo("0.00");
+        assertThat(response.getClosingBalance()).isEqualByComparingTo("0.00");
+    }
+
+    @Test
+    void getBalanceHistory_whenAccountNotFound_throwsAccountNotFoundException() {
+        LocalDate start = LocalDate.of(2026, 12, 1);
+        LocalDate end = LocalDate.of(2026, 12, 31);
+
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("khanhpham")).thenReturn(Optional.of(user));
+        when(accountsRepository.findByIdAndUserIdAndDeletedAtIsNull(99L, 1L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> analyticsService.getBalanceHistory(
+                "khanhpham", 99L, start, end, AnalyticsPeriod.DAILY, LocalDate.of(2026, 12, 4)))
+                .isInstanceOf(AccountNotFoundException.class)
+                .hasMessage("Account not found with id: 99");
+
+        verifyNoInteractions(transactionsRepository);
+    }
+
+    @Test
+    void getBalanceHistory_onlyStartDateProvided_throwsIllegalArgumentException() {
+        assertThatThrownBy(() -> analyticsService.getBalanceHistory(
+                "khanhpham", null, LocalDate.of(2026, 12, 1), null, AnalyticsPeriod.DAILY))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Both startDate and endDate must be provided together");
+
+        verifyNoInteractions(usersRepository, accountsRepository, transactionsRepository);
+    }
+
+    @Test
+    void getBalanceHistory_endDateBeforeStartDate_throwsIllegalArgumentException() {
+        assertThatThrownBy(() -> analyticsService.getBalanceHistory(
+                "khanhpham", null, LocalDate.of(2026, 12, 10), LocalDate.of(2026, 12, 1), AnalyticsPeriod.DAILY))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("End date must not be before start date");
+
+        verifyNoInteractions(usersRepository, accountsRepository, transactionsRepository);
+    }
+
+    private record TestDailyCashFlowProjection(
+            LocalDate transactionDate,
+            BigDecimal totalIncome,
+            BigDecimal totalExpense) implements TransactionsRepository.DailyCashFlowProjection {
+
+        @Override
+        public LocalDate getTransactionDate() {
+            return transactionDate;
+        }
+
+        @Override
+        public BigDecimal getTotalIncome() {
+            return totalIncome;
+        }
+
+        @Override
+        public BigDecimal getTotalExpense() {
+            return totalExpense;
+        }
     }
 
     private record TestCategoryProjection(

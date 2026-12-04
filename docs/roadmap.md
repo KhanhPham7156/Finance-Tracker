@@ -53,7 +53,7 @@ Single-source-of-truth roadmap for the monorepo (`backend/` Spring Boot 4.x + `f
 - [ ] **Analytics API (`/api/v1/analytics`):**
   - [x] `GET /summary` — total income, expense, net cash flow, savings rate by period
   - [x] `GET /categories` — spending/income breakdown (%) for pie/donut chart
-  - [ ] `GET /balance-history` — net worth / account balance over time for line chart
+  - [x] `GET /balance-history` — net worth / account balance over time for line chart
   - [ ] `GET /top-categories` & `GET /comparison` (this month vs last month)
 - [ ] **Web Frontend (`frontend/`):**
   - [x] Monorepo setup & Vite + React 19 + TypeScript + Tailwind CSS v4 + TanStack Query + Axios JWT refresh + Zustand + `decimal.js` + Recharts
@@ -68,7 +68,7 @@ Single-source-of-truth roadmap for the monorepo (`backend/` Spring Boot 4.x + `f
 
 ## Phase 6 — Hardening, Caching & DevOps
 - [x] `backend/Dockerfile` (multi-stage Temurin 21) & local `docker-compose.yml` (`postgres` + `app`)
-- [x] Backend test base (JUnit 5 + Mockito — 336 active tests passing across Auth, Users, Accounts, Categories, Transactions, Budgets, Analytics, Admin & Balance sync)
+- [x] Backend test base (JUnit 5 + Mockito — 347 active tests passing across Auth, Users, Accounts, Categories, Transactions, Budgets, Analytics, Admin & Balance sync)
 - [ ] Frontend `Dockerfile` (Nginx) + full-stack `docker-compose.yml`
 - [ ] Unit & integration tests expansion (Testcontainers for PostgreSQL)
 - [ ] Redis caching (dashboard summary, category tree) & distributed rate limiting / lock
