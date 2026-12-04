@@ -1,6 +1,8 @@
 package com.khanhpham.financetracker.service.impl;
 
 import com.khanhpham.financetracker.dto.response.AnalyticsSummaryResponse;
+import com.khanhpham.financetracker.dto.response.CategoryAnalyticsResponse;
+import com.khanhpham.financetracker.dto.response.CategoryBreakdownItem;
 import com.khanhpham.financetracker.exception.UsernameNotFoundException;
 import com.khanhpham.financetracker.model.Users;
 import com.khanhpham.financetracker.model.enums.AnalyticsPeriod;
@@ -16,6 +18,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -396,5 +399,187 @@ class AnalyticsServiceImplTest {
 
         verify(usersRepository).findByUsernameAndDeletedAtIsNull("missing");
         verifyNoInteractions(transactionsRepository);
+    }
+
+    @Test
+    void getCategoryBreakdown_whenNoParamsProvided_defaultsToExpenseAndCurrentMonth() {
+        LocalDate referenceDate = LocalDate.of(2026, 12, 4);
+        LocalDate expectedStart = LocalDate.of(2026, 12, 1);
+        LocalDate expectedEnd = LocalDate.of(2026, 12, 31);
+
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("khanhpham")).thenReturn(Optional.of(user));
+        when(transactionsRepository.findCategoryBreakdownByUserAndTypeAndDateBetween(
+                1L, CategoryType.EXPENSE, expectedStart, expectedEnd))
+                .thenReturn(List.of(
+                        new TestCategoryProjection(5L, "Food", "utensils", "#FF6B6B", new BigDecimal("600.00"), 6L),
+                        new TestCategoryProjection(8L, "Transport", "car", "#4ECDC4", new BigDecimal("400.00"), 4L)
+                ));
+
+        CategoryAnalyticsResponse response = analyticsService.getCategoryBreakdown(
+                "khanhpham", null, null, null, referenceDate);
+
+        assertThat(response.getType()).isEqualTo(CategoryType.EXPENSE);
+        assertThat(response.getStartDate()).isEqualTo(expectedStart);
+        assertThat(response.getEndDate()).isEqualTo(expectedEnd);
+        assertThat(response.getCurrencyCode()).isEqualTo("VND");
+        assertThat(response.getTotalAmount()).isEqualByComparingTo("1000.00");
+        assertThat(response.getCategories()).hasSize(2);
+
+        CategoryBreakdownItem first = response.getCategories().get(0);
+        assertThat(first.getCategoryId()).isEqualTo(5L);
+        assertThat(first.getCategoryName()).isEqualTo("Food");
+        assertThat(first.getIcon()).isEqualTo("utensils");
+        assertThat(first.getColor()).isEqualTo("#FF6B6B");
+        assertThat(first.getAmount()).isEqualByComparingTo("600.00");
+        assertThat(first.getPercentage()).isEqualByComparingTo("60.00");
+        assertThat(first.getTransactionCount()).isEqualTo(6L);
+
+        CategoryBreakdownItem second = response.getCategories().get(1);
+        assertThat(second.getCategoryId()).isEqualTo(8L);
+        assertThat(second.getAmount()).isEqualByComparingTo("400.00");
+        assertThat(second.getPercentage()).isEqualByComparingTo("40.00");
+    }
+
+    @Test
+    void getCategoryBreakdown_incomeWithCustomRange_calculatesHalfUpPercentagesAndSortsDescending() {
+        LocalDate start = LocalDate.of(2026, 1, 1);
+        LocalDate end = LocalDate.of(2026, 1, 31);
+        Users usdUser = Users.builder().id(2L).username("usduser").defaultCurrency(" usd ").build();
+
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("usduser")).thenReturn(Optional.of(usdUser));
+        when(transactionsRepository.findCategoryBreakdownByUserAndTypeAndDateBetween(
+                2L, CategoryType.INCOME, start, end))
+                .thenReturn(List.of(
+                        new TestCategoryProjection(11L, "Freelance", "laptop", "#111111", new BigDecimal("100.00"), 1L),
+                        new TestCategoryProjection(10L, "Salary", "briefcase", "#222222", new BigDecimal("200.00"), 2L)
+                ));
+
+        CategoryAnalyticsResponse response = analyticsService.getCategoryBreakdown(
+                "usduser", CategoryType.INCOME, start, end);
+
+        assertThat(response.getType()).isEqualTo(CategoryType.INCOME);
+        assertThat(response.getStartDate()).isEqualTo(start);
+        assertThat(response.getEndDate()).isEqualTo(end);
+        assertThat(response.getCurrencyCode()).isEqualTo("USD");
+        assertThat(response.getTotalAmount()).isEqualByComparingTo("300.00");
+        assertThat(response.getCategories()).hasSize(2);
+        assertThat(response.getCategories().get(0).getCategoryName()).isEqualTo("Salary");
+        assertThat(response.getCategories().get(0).getPercentage()).isEqualByComparingTo("66.67");
+        assertThat(response.getCategories().get(1).getCategoryName()).isEqualTo("Freelance");
+        assertThat(response.getCategories().get(1).getPercentage()).isEqualByComparingTo("33.33");
+    }
+
+    @Test
+    void getCategoryBreakdown_noTransactions_returnsZeroTotalAndEmptyList() {
+        LocalDate start = LocalDate.of(2026, 6, 1);
+        LocalDate end = LocalDate.of(2026, 6, 30);
+
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("khanhpham")).thenReturn(Optional.of(user));
+        when(transactionsRepository.findCategoryBreakdownByUserAndTypeAndDateBetween(
+                1L, CategoryType.EXPENSE, start, end))
+                .thenReturn(List.of());
+
+        CategoryAnalyticsResponse response = analyticsService.getCategoryBreakdown(
+                "khanhpham", CategoryType.EXPENSE, start, end);
+
+        assertThat(response.getTotalAmount()).isEqualTo(new BigDecimal("0.00"));
+        assertThat(response.getCategories()).isEmpty();
+    }
+
+    @Test
+    void getCategoryBreakdown_zeroTotalAmountWithProjection_avoidsDivisionByZero() {
+        LocalDate start = LocalDate.of(2026, 6, 1);
+        LocalDate end = LocalDate.of(2026, 6, 30);
+
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("khanhpham")).thenReturn(Optional.of(user));
+        when(transactionsRepository.findCategoryBreakdownByUserAndTypeAndDateBetween(
+                1L, CategoryType.EXPENSE, start, end))
+                .thenReturn(List.of(
+                        new TestCategoryProjection(5L, "Food", null, null, null, null)
+                ));
+
+        CategoryAnalyticsResponse response = analyticsService.getCategoryBreakdown(
+                "khanhpham", CategoryType.EXPENSE, start, end);
+
+        assertThat(response.getTotalAmount()).isEqualTo(new BigDecimal("0.00"));
+        assertThat(response.getCategories()).hasSize(1);
+        assertThat(response.getCategories().get(0).getAmount()).isEqualTo(new BigDecimal("0.00"));
+        assertThat(response.getCategories().get(0).getPercentage()).isEqualTo(new BigDecimal("0.00"));
+        assertThat(response.getCategories().get(0).getTransactionCount()).isZero();
+    }
+
+    @Test
+    void getCategoryBreakdown_onlyStartDateProvided_throwsIllegalArgumentException() {
+        LocalDate start = LocalDate.of(2026, 5, 10);
+
+        assertThatThrownBy(() -> analyticsService.getCategoryBreakdown("khanhpham", CategoryType.EXPENSE, start, null))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Both startDate and endDate must be provided together");
+
+        verifyNoInteractions(transactionsRepository);
+    }
+
+    @Test
+    void getCategoryBreakdown_endDateBeforeStartDate_throwsIllegalArgumentException() {
+        LocalDate start = LocalDate.of(2026, 5, 10);
+        LocalDate end = LocalDate.of(2026, 5, 9);
+
+        assertThatThrownBy(() -> analyticsService.getCategoryBreakdown("khanhpham", CategoryType.EXPENSE, start, end))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("End date must not be before start date");
+
+        verifyNoInteractions(transactionsRepository);
+    }
+
+    @Test
+    void getCategoryBreakdown_whenUserNotFound_throwsUsernameNotFoundException() {
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("missing")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> analyticsService.getCategoryBreakdown(
+                "missing", CategoryType.EXPENSE, null, null, LocalDate.of(2026, 12, 4)))
+                .isInstanceOf(UsernameNotFoundException.class)
+                .hasMessage("User not found with username: missing");
+
+        verify(usersRepository).findByUsernameAndDeletedAtIsNull("missing");
+        verifyNoInteractions(transactionsRepository);
+    }
+
+    private record TestCategoryProjection(
+            Long categoryId,
+            String categoryName,
+            String icon,
+            String color,
+            BigDecimal totalAmount,
+            Long transactionCount) implements TransactionsRepository.CategoryBreakdownProjection {
+
+        @Override
+        public Long getCategoryId() {
+            return categoryId;
+        }
+
+        @Override
+        public String getCategoryName() {
+            return categoryName;
+        }
+
+        @Override
+        public String getIcon() {
+            return icon;
+        }
+
+        @Override
+        public String getColor() {
+            return color;
+        }
+
+        @Override
+        public BigDecimal getTotalAmount() {
+            return totalAmount;
+        }
+
+        @Override
+        public Long getTransactionCount() {
+            return transactionCount;
+        }
     }
 }

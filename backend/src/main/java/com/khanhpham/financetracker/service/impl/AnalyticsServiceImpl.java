@@ -1,6 +1,8 @@
 package com.khanhpham.financetracker.service.impl;
 
 import com.khanhpham.financetracker.dto.response.AnalyticsSummaryResponse;
+import com.khanhpham.financetracker.dto.response.CategoryAnalyticsResponse;
+import com.khanhpham.financetracker.dto.response.CategoryBreakdownItem;
 import com.khanhpham.financetracker.exception.UsernameNotFoundException;
 import com.khanhpham.financetracker.model.Users;
 import com.khanhpham.financetracker.model.enums.AnalyticsPeriod;
@@ -17,6 +19,8 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.util.Comparator;
+import java.util.List;
 
 @Slf4j
 @Service
@@ -56,7 +60,7 @@ public class AnalyticsServiceImpl implements AnalyticsService {
         BigDecimal totalExpense = normalizeAmount(transactionsRepository.sumAmountByUserAndOptionalCategoryAndDateBetween(
                 user.getId(), null, CategoryType.EXPENSE, range.startDate(), range.endDate()));
         BigDecimal netCashFlow = totalIncome.subtract(totalExpense).setScale(2, RoundingMode.HALF_UP);
-        BigDecimal savingsRate = calculateSavingsRate(totalIncome, netCashFlow);
+        BigDecimal savingsRate = calculatePercentage(netCashFlow, totalIncome);
         long transactionCount = transactionsRepository.countByUserIdAndTransactionDateBetweenAndDeletedAtIsNull(
                 user.getId(), range.startDate(), range.endDate());
 
@@ -73,6 +77,72 @@ public class AnalyticsServiceImpl implements AnalyticsService {
                 .netCashFlow(netCashFlow)
                 .savingsRate(savingsRate)
                 .transactionCount(transactionCount)
+                .build();
+    }
+
+    @Override
+    public CategoryAnalyticsResponse getCategoryBreakdown(
+            String username,
+            CategoryType type,
+            LocalDate startDate,
+            LocalDate endDate) {
+        return getCategoryBreakdown(username, type, startDate, endDate, LocalDate.now());
+    }
+
+    CategoryAnalyticsResponse getCategoryBreakdown(
+            String username,
+            CategoryType type,
+            LocalDate startDate,
+            LocalDate endDate,
+            LocalDate referenceDate) {
+        ResolvedRange range = resolveDateRange(AnalyticsPeriod.MONTHLY, startDate, endDate, referenceDate);
+        CategoryType effectiveType = type != null ? type : CategoryType.EXPENSE;
+
+        Users user = usersRepository.findByUsernameAndDeletedAtIsNull(username)
+                .orElseThrow(() -> new UsernameNotFoundException("User not found with username: " + username));
+
+        List<TransactionsRepository.CategoryBreakdownProjection> projections =
+                transactionsRepository.findCategoryBreakdownByUserAndTypeAndDateBetween(
+                        user.getId(), effectiveType, range.startDate(), range.endDate());
+
+        BigDecimal totalAmount = projections.stream()
+                .map(p -> normalizeAmount(p.getTotalAmount()))
+                .reduce(ZERO_SCALED, BigDecimal::add)
+                .setScale(2, RoundingMode.HALF_UP);
+
+        List<CategoryBreakdownItem> items = projections.stream()
+                .map(p -> toBreakdownItem(p, totalAmount))
+                .sorted(Comparator
+                        .comparing(CategoryBreakdownItem::getAmount, Comparator.reverseOrder())
+                        .thenComparing(CategoryBreakdownItem::getCategoryName, Comparator.nullsLast(String::compareToIgnoreCase)))
+                .toList();
+
+        log.debug("Computed category breakdown for user={} type={} range=[{}..{}] categories={}",
+                username, effectiveType, range.startDate(), range.endDate(), items.size());
+
+        return CategoryAnalyticsResponse.builder()
+                .type(effectiveType)
+                .startDate(range.startDate())
+                .endDate(range.endDate())
+                .currencyCode(resolveCurrencyCode(user.getDefaultCurrency()))
+                .totalAmount(totalAmount)
+                .categories(items)
+                .build();
+    }
+
+    private CategoryBreakdownItem toBreakdownItem(
+            TransactionsRepository.CategoryBreakdownProjection projection,
+            BigDecimal totalAmount) {
+        BigDecimal amount = normalizeAmount(projection.getTotalAmount());
+        long count = projection.getTransactionCount() != null ? projection.getTransactionCount() : 0L;
+        return CategoryBreakdownItem.builder()
+                .categoryId(projection.getCategoryId())
+                .categoryName(projection.getCategoryName())
+                .icon(projection.getIcon())
+                .color(projection.getColor())
+                .amount(amount)
+                .percentage(calculatePercentage(amount, totalAmount))
+                .transactionCount(count)
                 .build();
     }
 
@@ -117,11 +187,11 @@ public class AnalyticsServiceImpl implements AnalyticsService {
         return amount != null ? amount.setScale(2, RoundingMode.HALF_UP) : ZERO_SCALED;
     }
 
-    private BigDecimal calculateSavingsRate(BigDecimal totalIncome, BigDecimal netCashFlow) {
-        if (totalIncome.compareTo(BigDecimal.ZERO) <= 0) {
+    private BigDecimal calculatePercentage(BigDecimal numerator, BigDecimal denominator) {
+        if (denominator.compareTo(BigDecimal.ZERO) <= 0) {
             return ZERO_SCALED;
         }
-        return netCashFlow.multiply(HUNDRED).divide(totalIncome, 2, RoundingMode.HALF_UP);
+        return numerator.multiply(HUNDRED).divide(denominator, 2, RoundingMode.HALF_UP);
     }
 
     private String resolveCurrencyCode(String userDefaultCurrency) {

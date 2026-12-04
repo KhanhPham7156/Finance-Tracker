@@ -39,4 +39,39 @@ public interface TransactionsRepository extends JpaRepository<Transactions, Long
             @Param("endDate") LocalDate endDate);
 
     long countByUserIdAndTransactionDateBetweenAndDeletedAtIsNull(Long userId, LocalDate startDate, LocalDate endDate);
+
+    @Query("""
+            SELECT t.category.id AS categoryId,
+                   t.category.name AS categoryName,
+                   t.category.icon AS icon,
+                   t.category.color AS color,
+                   COALESCE(SUM(t.amount), 0) AS totalAmount,
+                   COUNT(t.id) AS transactionCount
+            FROM Transactions t
+            WHERE t.user.id = :userId
+              AND t.category.type = :categoryType
+              AND t.transactionDate BETWEEN :startDate AND :endDate
+              AND t.deletedAt IS NULL
+            GROUP BY t.category.id, t.category.name, t.category.icon, t.category.color
+            ORDER BY COALESCE(SUM(t.amount), 0) DESC, t.category.name ASC
+            """)
+    List<CategoryBreakdownProjection> findCategoryBreakdownByUserAndTypeAndDateBetween(
+            @Param("userId") Long userId,
+            @Param("categoryType") CategoryType categoryType,
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate);
+
+    interface CategoryBreakdownProjection {
+        Long getCategoryId();
+
+        String getCategoryName();
+
+        String getIcon();
+
+        String getColor();
+
+        BigDecimal getTotalAmount();
+
+        Long getTransactionCount();
+    }
 }
