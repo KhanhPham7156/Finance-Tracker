@@ -37,4 +37,6 @@ public interface TransactionsRepository extends JpaRepository<Transactions, Long
             @Param("categoryType") CategoryType categoryType,
             @Param("startDate") LocalDate startDate,
             @Param("endDate") LocalDate endDate);
+
+    long countByUserIdAndTransactionDateBetweenAndDeletedAtIsNull(Long userId, LocalDate startDate, LocalDate endDate);
 }

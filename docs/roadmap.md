@@ -8,7 +8,7 @@ Single-source-of-truth roadmap for the monorepo (`backend/` Spring Boot 4.x + `f
 
 ## Current Status
 
-- ✅ **Done:** Auth & Sessions, User Profile, RBAC & Rate Limiting, Accounts CRUD, Categories CRUD & Tree, Transactions Full CRUD + Filter/Search/Pagination, Budgets CRUD, Progress & Alerts, Event-driven Balance Sync, `frontend/` scaffold.
+- ✅ **Done:** Auth & Sessions, User Profile, RBAC & Rate Limiting, Accounts CRUD, Categories CRUD & Tree, Transactions Full CRUD + Filter/Search/Pagination, Budgets CRUD, Progress & Alerts, Analytics Summary (`GET /api/v1/analytics/summary`), Event-driven Balance Sync, `frontend/` scaffold.
 - 🔄 **Next Up:** Web Frontend UI wiring (Auth → Accounts/Categories → Transactions → Budgets → Dashboard), Dashboard Analytics API (`/api/v1/analytics`).
 - ⏳ **Later:** Hardening (Redis, CI/CD, Observability), Receipt Upload & OCR, Automation/AI, Mobile App (Expo).
 
@@ -51,7 +51,7 @@ Single-source-of-truth roadmap for the monorepo (`backend/` Spring Boot 4.x + `f
 
 ## Phase 5 — Dashboard Analytics & Web Frontend (Current Focus)
 - [ ] **Analytics API (`/api/v1/analytics`):**
-  - [ ] `GET /summary` — total income, expense, net cash flow, savings rate by period
+  - [x] `GET /summary` — total income, expense, net cash flow, savings rate by period
   - [ ] `GET /categories` — spending/income breakdown (%) for pie/donut chart
   - [ ] `GET /balance-history` — net worth / account balance over time for line chart
   - [ ] `GET /top-categories` & `GET /comparison` (this month vs last month)
@@ -68,7 +68,7 @@ Single-source-of-truth roadmap for the monorepo (`backend/` Spring Boot 4.x + `f
 
 ## Phase 6 — Hardening, Caching & DevOps
 - [x] `backend/Dockerfile` (multi-stage Temurin 21) & local `docker-compose.yml` (`postgres` + `app`)
-- [x] Backend test base (JUnit 5 + Mockito — 300 active tests passing across Auth, Users, Accounts, Categories, Transactions, Budgets, Admin & Balance sync)
+- [x] Backend test base (JUnit 5 + Mockito — 323 active tests passing across Auth, Users, Accounts, Categories, Transactions, Budgets, Analytics, Admin & Balance sync)
 - [ ] Frontend `Dockerfile` (Nginx) + full-stack `docker-compose.yml`
 - [ ] Unit & integration tests expansion (Testcontainers for PostgreSQL)
 - [ ] Redis caching (dashboard summary, category tree) & distributed rate limiting / lock
