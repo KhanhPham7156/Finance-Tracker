@@ -74,4 +74,48 @@ public interface TransactionsRepository extends JpaRepository<Transactions, Long
 
         Long getTransactionCount();
     }
+
+    @Query("""
+            SELECT COALESCE(SUM(
+                CASE WHEN t.category.type = com.khanhpham.financetracker.model.enums.CategoryType.INCOME
+                     THEN t.amount
+                     ELSE -t.amount
+                END
+            ), 0)
+            FROM Transactions t
+            WHERE t.user.id = :userId
+              AND (:accountId IS NULL OR t.account.id = :accountId)
+              AND t.transactionDate < :startDate
+              AND t.deletedAt IS NULL
+            """)
+    BigDecimal sumSignedNetAmountByUserAndOptionalAccountBeforeDate(
+            @Param("userId") Long userId,
+            @Param("accountId") Long accountId,
+            @Param("startDate") LocalDate startDate);
+
+    @Query("""
+            SELECT t.transactionDate AS transactionDate,
+                   COALESCE(SUM(CASE WHEN t.category.type = com.khanhpham.financetracker.model.enums.CategoryType.INCOME THEN t.amount ELSE 0 END), 0) AS totalIncome,
+                   COALESCE(SUM(CASE WHEN t.category.type = com.khanhpham.financetracker.model.enums.CategoryType.EXPENSE THEN t.amount ELSE 0 END), 0) AS totalExpense
+            FROM Transactions t
+            WHERE t.user.id = :userId
+              AND (:accountId IS NULL OR t.account.id = :accountId)
+              AND t.transactionDate BETWEEN :startDate AND :endDate
+              AND t.deletedAt IS NULL
+            GROUP BY t.transactionDate
+            ORDER BY t.transactionDate ASC
+            """)
+    List<DailyCashFlowProjection> findDailyCashFlowByUserAndOptionalAccountAndDateBetween(
+            @Param("userId") Long userId,
+            @Param("accountId") Long accountId,
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate);
+
+    interface DailyCashFlowProjection {
+        LocalDate getTransactionDate();
+
+        BigDecimal getTotalIncome();
+
+        BigDecimal getTotalExpense();
+    }
 }
