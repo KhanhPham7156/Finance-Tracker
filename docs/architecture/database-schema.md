@@ -1,0 +1,172 @@
+# Database Schema
+
+All schema details below are derived directly from the JPA entities in `backend/src/main/java/com/khanhpham/financetracker/model/` and `backend/src/main/resources/application.yaml`.
+
+---
+
+## Schema Management & Conventions
+
+- **Engine:** PostgreSQL 16 (`postgres:16-alpine` in `docker-compose.yml`).
+- **Schema Generation:** Currently managed by Hibernate (`spring.jpa.hibernate.ddl-auto: update` in `application.yaml`). There are **no** Flyway or Liquibase SQL migration files in the repository yet.
+- **Naming:** Plural `snake_case` table names; `snake_case` column names.
+- **Primary Keys:** `BIGINT` with `GenerationType.IDENTITY`.
+- **Timestamps:** Every table includes `created_at` (`updatable = false`) and `updated_at` (`@CreationTimestamp` / `@UpdateTimestamp`, non-null `LocalDateTime`).
+- **Soft Delete:** `users`, `accounts`, `categories`, `transactions`, `budgets`, and `receipts` have a nullable `deleted_at` column. Active queries filter by `deleted_at IS NULL` in repositories. `refresh_tokens` does not use `deleted_at` (uses `is_revoked` and physical deletion on rotation/expiry).
+- **Monetary Columns:** Mapped to `BigDecimal` in Java:
+  - `accounts.initial_balance`, `accounts.current_balance`, `transactions.amount`, `budgets.limit_amount`: `NUMERIC(18, 2)` (`precision = 18, scale = 2`).
+  - `receipts.ocr_amount`: `NUMERIC(19, 4)` (`precision = 19, scale = 4`).
+- **JPA Cascade Behavior:** All `@ManyToOne` associations use `fetch = FetchType.LAZY` with **no** JPA `cascade` attributes. Cascading soft-deletes (such as soft-deleting child categories when a parent category is deleted) are performed explicitly in the service layer.
+
+---
+
+## Entity-Relationship Diagram
+
+```mermaid
+erDiagram
+    users ||--o{ refresh_tokens : "has sessions"
+    users ||--o{ accounts : "owns"
+    users ||--o{ categories : "owns custom (nullable for defaults)"
+    users ||--o{ transactions : "owns"
+    users ||--o{ budgets : "owns"
+    users ||--o{ receipts : "owns"
+    categories ||--o{ categories : "parent_category_id"
+    accounts ||--o{ transactions : "contains"
+    categories ||--o{ transactions : "categorizes"
+    categories ||--o{ budgets : "limits (nullable)"
+    receipts ||--o{ transactions : "attached to (nullable)"
+
+    users {
+        bigint id PK
+        varchar email UK
+        varchar username UK
+        varchar password
+        varchar role
+        boolean email_verified
+        boolean is_active
+        timestamp deleted_at
+    }
+
+    refresh_tokens {
+        bigint id PK
+        bigint user_id FK
+        varchar token UK
+        varchar device_name
+        text user_agent
+        varchar ip_address
+        timestamp expires_at
+        boolean is_revoked
+    }
+
+    accounts {
+        bigint id PK
+        bigint user_id FK
+        varchar name
+        varchar type
+        varchar currency_code
+        numeric initial_balance
+        numeric current_balance
+        boolean is_active
+        timestamp deleted_at
+    }
+
+    categories {
+        bigint id PK
+        bigint user_id FK
+        bigint parent_category_id FK
+        varchar name
+        varchar type
+        boolean is_default
+        timestamp deleted_at
+    }
+
+    transactions {
+        bigint id PK
+        bigint user_id FK
+        bigint account_id FK
+        bigint category_id FK
+        bigint receipt_id FK
+        numeric amount
+        varchar currency_code
+        date transaction_date
+        timestamp deleted_at
+    }
+
+    budgets {
+        bigint id PK
+        bigint user_id FK
+        bigint category_id FK
+        varchar name
+        numeric limit_amount
+        varchar currency_code
+        varchar period
+        date start_date
+        date end_date
+        boolean is_active
+        timestamp deleted_at
+    }
+
+    receipts {
+        bigint id PK
+        bigint user_id FK
+        varchar file_name
+        varchar storage_key
+        varchar ocr_status
+        numeric ocr_amount
+        date ocr_date
+        varchar ocr_merchant
+        timestamp deleted_at
+    }
+```
+
+---
+
+## Table Details & Constraints
+
+### 1. `users` (`Users.java`)
+| Column | Type / Length | Nullable | Constraints / Notes |
+|---|---|---|---|
+| `id` | `BIGINT` | No | PK (`IDENTITY`) |
+| `email` | `VARCHAR(255)` | No | `UNIQUE` |
+| `username` | `VARCHAR(100)` | No | `UNIQUE` |
+| `password` | `VARCHAR(255)` | No | BCrypt hash |
+| `full_name` | `VARCHAR(255)` | Yes | — |
+| `phone_number` | `VARCHAR(20)` | Yes | — |
+| `avatar_url` | `VARCHAR(500)` | Yes | — |
+| `default_currency` | `VARCHAR(10)` | Yes | Service defaults to `"VND"` on register |
+| `language` | `VARCHAR(10)` | Yes | Service defaults to `"vi"` on register |
+| `timezone` | `VARCHAR(50)` | Yes | Service defaults to `"Asia/Ho_Chi_Minh"` on register |
+| `role` | `VARCHAR(20)` | No | Enum `UserRole` (`USER`, `ADMIN`), default `USER` |
+| `email_verified` | `BOOLEAN` | No | Default `false` |
+| `is_active` | `BOOLEAN` | No | Default `true` |
+| `last_login_at` | `TIMESTAMP` | Yes | Updated on login |
+| `created_at`, `updated_at`, `deleted_at` | `TIMESTAMP` | No / No / Yes | Audit & soft-delete timestamps |
+
+### 2. `refresh_tokens` (`RefreshTokens.java`)
+- **FK:** `user_id` → `users.id` (`nullable = false`).
+- **Unique:** `token` (`VARCHAR(512)`, `unique = true`, `nullable = false`).
+- **Metadata:** `device_name` (`VARCHAR(255)`, nullable), `user_agent` (`TEXT`, nullable), `ip_address` (`VARCHAR(45)`, nullable), `expires_at` (`TIMESTAMP`, `nullable = false`), `is_revoked` (`BOOLEAN`, `nullable = false`, default `false`).
+
+### 3. `accounts` (`Accounts.java`)
+- **FK:** `user_id` → `users.id` (`nullable = false`).
+- **Columns:** `name` (`VARCHAR(100)`, `nullable = false`), `type` (`AccountType`: `CASH`, `BANK`, `E_WALLET`, `CREDIT_CARD`, `VARCHAR(20)`, `nullable = false`), `currency_code` (`VARCHAR(3)`, `nullable = false`, default `"VND"`), `initial_balance` (`NUMERIC(18, 2)`, `nullable = false`, default `0`), `current_balance` (`NUMERIC(18, 2)`, `nullable = false`, default `0`), `icon` (`VARCHAR(50)`), `color` (`VARCHAR(7)`), `is_active` (`BOOLEAN`, `nullable = false`, default `true`), `deleted_at`.
+- **Denormalization:** `current_balance` is recalculated via `TransactionChangedEvent` → `AccountBalanceEventListener` → `AccountsService.updateAccountBalance`.
+
+### 4. `categories` (`Categories.java`)
+- **FKs:** `user_id` → `users.id` (**nullable** — `NULL` for system default categories where `is_default = true`), `parent_category_id` → `categories.id` (**nullable** self-reference for 2-level hierarchy).
+- **Columns:** `name` (`VARCHAR(100)`, `nullable = false`), `type` (`CategoryType`: `INCOME`, `EXPENSE`, `VARCHAR(10)`, `nullable = false`), `icon` (`VARCHAR(50)`), `color` (`VARCHAR(7)`), `is_default` (`BOOLEAN`, `nullable = false`, default `false`), `deleted_at`.
+
+### 5. `transactions` (`Transactions.java`)
+- **FKs:** `user_id` → `users.id` (`nullable = false`), `account_id` → `accounts.id` (`nullable = false`), `category_id` → `categories.id` (`nullable = false`), `receipt_id` → `receipts.id` (**nullable**).
+- **Columns:** `amount` (`NUMERIC(18, 2)`, `nullable = false`), `currency_code` (`VARCHAR(3)`, `nullable = false`, default `"VND"`), `merchant` (`VARCHAR(255)`), `location` (`VARCHAR(255)`), `description` (`TEXT`), `transaction_date` (`DATE`, `nullable = false`), `deleted_at`.
+
+### 6. `budgets` (`Budgets.java`)
+- **FKs:** `user_id` → `users.id` (`nullable = false`), `category_id` → `categories.id` (**nullable** — supports overall or category-scoped budgets).
+- **Columns:** `name` (`VARCHAR(100)`, `nullable = false`), `limit_amount` (`NUMERIC(18, 2)`, `nullable = false`), `currency_code` (`VARCHAR(3)`, `nullable = false`, default `"VND"`), `period` (`BudgetPeriod`: `DAILY`, `WEEKLY`, `MONTHLY`, `YEARLY`, `VARCHAR(10)`, `nullable = false`), `start_date` (`DATE`, `nullable = false`), `end_date` (`DATE`, `nullable = false`), `is_active` (`BOOLEAN`, `nullable = false`, default `true`), `deleted_at`.
+
+### 7. `receipts` (`Receipts.java`) — *Schema Present, Workflow Not Implemented*
+- **FK:** `user_id` → `users.id` (`nullable = false`).
+- **Columns:** `file_name` (`VARCHAR(255)`, `nullable = false`), `storage_key` (`VARCHAR(500)`, `nullable = false`), `mime_type` (`VARCHAR(100)`), `file_size` (`BIGINT`), `ocr_status` (`OCRStatus`: `PENDING`, `PROCESSING`, `DONE`, `FAILED`, `VARCHAR(20)`, `nullable = false`, default `PENDING`), `ocr_raw_text` (`TEXT`), `ocr_amount` (`NUMERIC(19, 4)`), `ocr_date` (`DATE`), `ocr_merchant` (`VARCHAR(255)`), `deleted_at`.
+- **Implementation Status:** `Receipts` entity, `OCRStatus` enum, `ReceiptsRepository`, and `transactions.receipt_id` exist in the codebase, **but** no `ReceiptsService`, `ReceiptsController`, file storage integration (S3/MinIO), or OCR pipeline is implemented.
+
+### Indexes Note
+No explicit `@Index` annotations are declared on `@Table` definitions in any JPA entity. Only primary-key indexes, unique constraints (`users.email`, `users.username`, `refresh_tokens.token`), and Hibernate-generated foreign keys exist by default. Adding composite indexes on high-volume query paths (e.g., `transactions(user_id, deleted_at, transaction_date)`) should be evaluated before production scale-up.

@@ -1,12 +1,16 @@
 # Architecture
 
+> For the complete architectural overview, Mermaid diagrams, and package-level component breakdown, see [`docs/architecture/system-overview.md`](./architecture/system-overview.md) and [`docs/architecture/component-diagram.md`](./architecture/component-diagram.md).
+
 ## Repository Layout (Monorepo)
 
 ```text
 Finance-Tracker/
 ├── backend/            # Spring Boot REST API (/api/v1)
 ├── frontend/           # React + TypeScript + Vite SPA
-├── docs/               # Architecture, API, database, roadmap docs
+├── docs/               # Architecture
+
+> For the complete architectural overview, Mermaid diagrams, and package-level component breakdown, see [`docs/architecture/system-overview.md`](./architecture/system-overview.md) and [`docs/architecture/component-diagram.md`](./architecture/component-diagram.md)., API, database, roadmap docs
 └── docker-compose.yml  # Local stack orchestration (PostgreSQL + Backend)
 ```
 

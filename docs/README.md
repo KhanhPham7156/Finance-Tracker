@@ -1,0 +1,61 @@
+# Personal Finance Manager — Documentation
+
+Welcome to the technical documentation for **Personal Finance Manager**, a full-stack monorepo application built with **Spring Boot 4.1 (Java 21)**, **React 19 (TypeScript)**, and **PostgreSQL 16**.
+
+---
+
+## Project Overview
+
+The project provides a REST API (`/api/v1`) for managing financial accounts, hierarchical income/expense categories, transactions with dynamic filtering, budgets with threshold alerts, and spending analytics, paired with a React SPA frontend scaffold.
+
+- **Implemented:** Backend REST API (Auth, Sessions, Users, Accounts, Categories, Transactions, Budgets, Analytics, Admin), JWT access + refresh token rotation, Bucket4j rate limiting, event-driven account balance recalculation, and frontend infrastructure (`api-client.ts`, `authStore`, `money.ts`, routing, layout).
+- **In Progress:** Wiring frontend feature pages (`LoginPage`, `RegisterPage`, and domain pages currently using `PagePlaceholder`) to the backend API.
+- **Planned:** Receipt upload & OCR processing (entity/enum exist in the data model; service/controller not yet implemented), Redis caching, observability, CI/CD, and AI assistant features.
+
+---
+
+## Recommended Reading Order for New Developers
+
+1. **[Local Setup Guide](./guides/local-setup.md)** — Prerequisites and how to run PostgreSQL, backend, and frontend locally.
+2. **[Environment Variables](./guides/environment-variables.md)** — Required and optional configuration variables.
+3. **[System Overview](./architecture/system-overview.md)** — High-level architecture, monorepo layout, and request/data flows.
+4. **[Component Diagram](./architecture/component-diagram.md)** — Backend and frontend module responsibilities.
+5. **[Database Schema](./architecture/database-schema.md)** — Entities, relationships, constraints, decimal precision, and schema management.
+6. **[Authentication Flow](./api/authentication-flow.md)** & **[Workflows and Conventions](./api/workflows-and-conventions.md)** — Auth lifecycle, Swagger/OpenAPI, and core business flows.
+7. **[Coding Conventions](./guides/coding-conventions.md)** & **[Testing Guide](./guides/testing.md)** — Engineering standards and test suite execution.
+
+---
+
+## Documentation Sections
+
+### Architecture
+- [System Overview](./architecture/system-overview.md) — Monorepo/monolith design, system context diagram, and layer responsibilities.
+- [Component Diagram](./architecture/component-diagram.md) — Detailed backend/frontend component diagram and module breakdown.
+- [Database Schema](./architecture/database-schema.md) — Complete ER diagram, table definitions, precision/scale, soft-delete, and schema management notes.
+- *Legacy entrypoints (kept for existing references):* [architecture.md](./architecture.md) · [database.md](./database.md)
+
+### Architecture Decision Records (ADRs)
+> **Note:** The ADRs below are **reconstructed decisions** inferred from the current codebase and existing repository documentation rather than contemporaneous decision logs.
+- [ADR 0001: Monorepo and Modular Monolith](./adr/0001-monorepo-modular-monolith.md)
+- [ADR 0002: Stateless JWT with Database-Backed Refresh Token Rotation](./adr/0002-jwt-stateless-with-refresh-rotation.md)
+- [ADR 0003: Domain Events for Account Balance Synchronization](./adr/0003-event-driven-balance-sync.md)
+- [ADR 0004: End-to-End Arbitrary-Precision Decimal Arithmetic](./adr/0004-end-to-end-decimal-precision.md)
+
+### API
+- [Authentication Flow](./api/authentication-flow.md) — Login, JWT validation, refresh token rotation, and session revocation.
+- [Error Handling](./api/error-handling.md) — `GlobalExceptionHandler`, `ApiException` payload, validation errors, and HTTP status mapping.
+- [Workflows & Conventions](./api/workflows-and-conventions.md) — `/api/v1` versioning, Swagger/OpenAPI usage, and transaction balance-sync sequence.
+- *Endpoint catalog & phase status:* [api.md](./api.md)
+
+### Developer Guides
+- [Local Setup](./guides/local-setup.md) — Running with Docker Compose or local Maven + Vite.
+- [Environment Variables](./guides/environment-variables.md) — Backend and frontend environment variables and defaults.
+- [Testing](./guides/testing.md) — Unit, MockMvc, and integration test suites and frontend checks.
+- [Coding Conventions](./guides/coding-conventions.md) — Backend/frontend rules, DTO boundaries, money handling, and soft-delete patterns.
+
+### Deployment & Security
+- [Docker & Infrastructure](./deployment/docker-and-infrastructure.md) — Current Docker/Compose setup, networking, health checks, and production recommendations.
+- [Security Overview](./security/security-overview.md) — Security controls matrix (Implemented / Partially Implemented / Not Implemented / Limitations).
+
+### Roadmap
+- [Roadmap](./roadmap.md) — Current implementation status across Phases 1–7, distinguishing backend API availability from frontend UI status.

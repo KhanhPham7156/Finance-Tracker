@@ -6,7 +6,7 @@
 - **Column names:** snake_case (`created_at`, `updated_at`, `deleted_at`, `parent_category_id`).
 - **Timestamps:** Every table has `created_at` / `updated_at` (`LocalDateTime`, mapped via `@CreationTimestamp` / `@UpdateTimestamp`). Soft-deleted tables include `deleted_at`.
 - **Primary keys:** `IDENTITY` generation strategy (`Long` / `BIGINT`).
-- **Money columns:** `NUMERIC(15, 2)` or `DECIMAL` in Postgres, mapped to `BigDecimal` in Java — never `FLOAT`/`DOUBLE`.
+- **Money columns:** `NUMERIC(18, 2)` in Postgres (`NUMERIC(19, 4)` for `receipts.ocr_amount`), mapped to `BigDecimal` in Java — never `FLOAT`/`DOUBLE`.
 
 ## Table Summary
 
@@ -17,7 +17,7 @@
 | `categories` | `Categories` | Spending/income categories. Supports system defaults (`is_default = true`) & user custom categories. Self-referencing FK `parent_category_id` for tree hierarchy. |
 | `transactions` | `Transactions` | Individual income/expense records. Linked to `accounts`, `categories`, and `users`. |
 | `budgets` | `Budgets` | Category spending limits and active period status. Linked to `categories` and `users`. |
-| `receipts` | `Receipts` | Receipt images and OCR metadata. Linked to `transactions`. |
+| `receipts` | `Receipts` | *(Schema present, workflow not implemented)* Receipt metadata and OCR fields. Linked to `users` and optionally referenced by `transactions.receipt_id`. |
 | `refresh_tokens` | `RefreshTokens` | JWT Refresh token store (`token`, `expiry_date`, `revoked`). Linked to `users`. |
 
 ## Key Relationships & Constraints
@@ -26,6 +26,9 @@
 - **Hierarchy:** `categories.parent_category_id` self-references `categories.id` to build subcategories tree.
 - **Denormalization:** `accounts.current_balance` is automatically recalculated upon transaction create/update/delete via Spring domain events (`TransactionChangedEvent` → `AccountBalanceEventListener`).
 
-## Migrations Rule
+## Migrations & Schema Management
 
-- Never modify an already-applied DB migration — always add a new migration script when modifying database structure.
+- Currently managed via Hibernate `spring.jpa.hibernate.ddl-auto: update` in `backend/src/main/resources/application.yaml` (no Flyway/Liquibase migrations are present yet).
+- Once versioned SQL migrations are introduced, never modify an already-applied DB migration — always add a new migration script when modifying database structure.
+
+For the full ER diagram, column constraints, and cascade/index notes, see [`docs/architecture/database-schema.md`](./architecture/database-schema.md).

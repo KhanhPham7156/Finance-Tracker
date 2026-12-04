@@ -8,9 +8,9 @@ Single-source-of-truth roadmap for the monorepo (`backend/` Spring Boot 4.x + `f
 
 ## Current Status
 
-- ✅ **Done:** Auth & Sessions, User Profile, RBAC & Rate Limiting, Accounts CRUD, Categories CRUD & Tree, Transactions Full CRUD + Filter/Search/Pagination, Budgets CRUD, Progress & Alerts, Dashboard Analytics API (`/api/v1/analytics`: `summary`, `categories`, `balance-history`, `top-categories`, `comparison`), Event-driven Balance Sync, `frontend/` scaffold.
-- 🔄 **Next Up:** Web Frontend UI wiring (Auth → Accounts/Categories → Transactions → Budgets → Dashboard).
-- ⏳ **Later:** Hardening (Redis, CI/CD, Observability), Receipt Upload & OCR, Automation/AI, Mobile App (Expo).
+- **Implemented (Backend & Core Infrastructure):** Auth & Sessions, User Profile, RBAC & Rate Limiting, Accounts CRUD, Categories CRUD & Tree, Transactions Full CRUD + Filter/Search/Pagination, Budgets CRUD, Progress & Alerts, Dashboard Analytics API (`/api/v1/analytics`: `summary`, `categories`, `balance-history`, `top-categories`, `comparison`), Event-driven Balance Sync, and `frontend/` core infrastructure (`api-client.ts`, `authStore`, `money.ts`, `router.tsx`, `AppLayout`).
+- **In Progress (Frontend UI Wiring):** `LoginPage` and `RegisterPage` are currently form scaffolds, and all authenticated domain pages (`DashboardPage`, `AccountsPage`, `TransactionsPage`, `BudgetsPage`, `CategoriesPage`, `SettingsPage`) currently render `PagePlaceholder`.
+- **Planned:** Receipt Upload & OCR pipeline (`Receipts` entity, `OCRStatus` enum, and `ReceiptsRepository` exist in the data layer; service/controller not implemented), Redis caching, Observability, CI/CD, Automation/AI, Mobile App (Expo).
 
 ---
 

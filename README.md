@@ -66,7 +66,7 @@ flowchart LR
     REPO --> DB
 ```
 
-For deeper layer responsibilities and design decisions, see [`docs/architecture.md`](./docs/architecture.md).
+For deeper layer responsibilities and design decisions, see [`docs/README.md`](./docs/README.md) and [`docs/architecture/system-overview.md`](./docs/architecture/system-overview.md).
 
 ---
 
@@ -222,7 +222,7 @@ npm --prefix frontend run build
 | **Phase 2** | Financial Accounts, Event-Driven Balance Sync, Categories Tree & Seeding | Implemented |
 | **Phase 3** | Transactions CRUD, JPA Specification Filters, Search & Pagination | Implemented |
 | **Phase 4** | Budgets CRUD, Real-Time Progress & Threshold Alerts | Implemented |
-| **Phase 5** | Dashboard Analytics API (`/api/v1/analytics`) & Full Web UI Wiring | In Progress |
+| **Phase 5** | Dashboard Analytics API (`/api/v1/analytics`) & Web UI Wiring (UI pages currently scaffolds / `PagePlaceholder`) | In Progress |
 | **Phase 6** | Redis Caching, Observability (Actuator/Prometheus), CI/CD | Planned |
 | **Phase 7** | Receipt OCR, Bank Email Ingestion, AI Financial Assistant, Mobile App | Planned |
 
@@ -232,10 +232,14 @@ See [`docs/roadmap.md`](./docs/roadmap.md) for the complete milestone checklist.
 
 ## Documentation
 
-- [`docs/architecture.md`](./docs/architecture.md) — System architecture & layer responsibilities
-- [`docs/database.md`](./docs/database.md) — Database schema, tables & migration conventions
-- [`docs/api.md`](./docs/api.md) — Complete REST API specification & response shapes
-- [`docs/roadmap.md`](./docs/roadmap.md) — Feature milestones & upcoming phases
+- [`docs/README.md`](./docs/README.md) — **Documentation Index** (recommended starting point)
+- [`docs/architecture/system-overview.md`](./docs/architecture/system-overview.md) — System architecture, context diagram & layer responsibilities
+- [`docs/architecture/database-schema.md`](./docs/architecture/database-schema.md) — Database ER diagram, schema & constraints
+- [`docs/api/authentication-flow.md`](./docs/api/authentication-flow.md) & [`docs/api.md`](./docs/api.md) — Auth lifecycle & REST API overview
+- [`docs/guides/local-setup.md`](./docs/guides/local-setup.md) — Local setup, environment variables & testing
+- [`docs/deployment/docker-and-infrastructure.md`](./docs/deployment/docker-and-infrastructure.md) — Docker setup & production recommendations
+- [`docs/security/security-overview.md`](./docs/security/security-overview.md) — Security controls & limitations
+- [`docs/roadmap.md`](./docs/roadmap.md) — Feature milestones & current implementation status
 
 ---
 
