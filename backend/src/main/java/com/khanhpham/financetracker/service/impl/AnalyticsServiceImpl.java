@@ -5,6 +5,10 @@ import com.khanhpham.financetracker.dto.response.BalanceHistoryPoint;
 import com.khanhpham.financetracker.dto.response.BalanceHistoryResponse;
 import com.khanhpham.financetracker.dto.response.CategoryAnalyticsResponse;
 import com.khanhpham.financetracker.dto.response.CategoryBreakdownItem;
+import com.khanhpham.financetracker.dto.response.ComparisonMetricDelta;
+import com.khanhpham.financetracker.dto.response.PeriodComparisonResponse;
+import com.khanhpham.financetracker.dto.response.PeriodMetricsSummary;
+import com.khanhpham.financetracker.dto.response.TopCategoriesResponse;
 import com.khanhpham.financetracker.exception.AccountNotFoundException;
 import com.khanhpham.financetracker.exception.UsernameNotFoundException;
 import com.khanhpham.financetracker.model.Accounts;
@@ -39,6 +43,9 @@ public class AnalyticsServiceImpl implements AnalyticsService {
     private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
     private static final BigDecimal ZERO_SCALED = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
     private static final String DEFAULT_CURRENCY = "VND";
+    private static final int DEFAULT_TOP_CATEGORIES_LIMIT = 5;
+    private static final int MIN_TOP_CATEGORIES_LIMIT = 1;
+    private static final int MAX_TOP_CATEGORIES_LIMIT = 50;
 
     private final UsersRepository usersRepository;
     private final TransactionsRepository transactionsRepository;
@@ -199,6 +206,185 @@ public class AnalyticsServiceImpl implements AnalyticsService {
                 .closingBalance(closingBalance)
                 .netChange(netChange)
                 .points(points)
+                .build();
+    }
+
+    @Override
+    public TopCategoriesResponse getTopCategories(
+            String username,
+            Integer limit,
+            LocalDate startDate,
+            LocalDate endDate) {
+        return getTopCategories(username, limit, startDate, endDate, LocalDate.now());
+    }
+
+    TopCategoriesResponse getTopCategories(
+            String username,
+            Integer limit,
+            LocalDate startDate,
+            LocalDate endDate,
+            LocalDate referenceDate) {
+        int effectiveLimit = limit != null ? limit : DEFAULT_TOP_CATEGORIES_LIMIT;
+        if (effectiveLimit < MIN_TOP_CATEGORIES_LIMIT || effectiveLimit > MAX_TOP_CATEGORIES_LIMIT) {
+            throw new IllegalArgumentException("Limit must be between 1 and 50");
+        }
+        ResolvedRange range = resolveDateRange(AnalyticsPeriod.MONTHLY, startDate, endDate, referenceDate);
+
+        Users user = usersRepository.findByUsernameAndDeletedAtIsNull(username)
+                .orElseThrow(() -> new UsernameNotFoundException("User not found with username: " + username));
+
+        List<TransactionsRepository.CategoryBreakdownProjection> projections =
+                transactionsRepository.findCategoryBreakdownByUserAndTypeAndDateBetween(
+                        user.getId(), CategoryType.EXPENSE, range.startDate(), range.endDate());
+
+        BigDecimal totalExpense = projections.stream()
+                .map(p -> normalizeAmount(p.getTotalAmount()))
+                .reduce(ZERO_SCALED, BigDecimal::add)
+                .setScale(2, RoundingMode.HALF_UP);
+
+        List<CategoryBreakdownItem> sortedItems = projections.stream()
+                .map(p -> toBreakdownItem(p, totalExpense))
+                .sorted(Comparator
+                        .comparing(CategoryBreakdownItem::getAmount, Comparator.reverseOrder())
+                        .thenComparing(CategoryBreakdownItem::getCategoryName, Comparator.nullsLast(String::compareToIgnoreCase))
+                        .thenComparing(CategoryBreakdownItem::getCategoryId, Comparator.nullsLast(Comparator.naturalOrder())))
+                .toList();
+
+        int totalCategories = sortedItems.size();
+        List<CategoryBreakdownItem> topCategories = sortedItems.stream()
+                .limit(effectiveLimit)
+                .toList();
+        BigDecimal topCategoriesTotal = topCategories.stream()
+                .map(CategoryBreakdownItem::getAmount)
+                .reduce(ZERO_SCALED, BigDecimal::add)
+                .setScale(2, RoundingMode.HALF_UP);
+
+        log.debug("Computed top categories for user={} limit={} range=[{}..{}] totalCategories={} returned={}",
+                username, effectiveLimit, range.startDate(), range.endDate(), totalCategories, topCategories.size());
+
+        return TopCategoriesResponse.builder()
+                .startDate(range.startDate())
+                .endDate(range.endDate())
+                .currencyCode(resolveCurrencyCode(user.getDefaultCurrency()))
+                .limit(effectiveLimit)
+                .totalCategories(totalCategories)
+                .totalExpense(totalExpense)
+                .topCategoriesTotal(topCategoriesTotal)
+                .categories(topCategories)
+                .build();
+    }
+
+    @Override
+    public PeriodComparisonResponse getPeriodComparison(
+            String username,
+            AnalyticsPeriod period,
+            LocalDate date) {
+        return getPeriodComparison(username, period, date, LocalDate.now());
+    }
+
+    PeriodComparisonResponse getPeriodComparison(
+            String username,
+            AnalyticsPeriod period,
+            LocalDate date,
+            LocalDate referenceDate) {
+        AnalyticsPeriod effectivePeriod = period != null ? period : AnalyticsPeriod.MONTHLY;
+        if (effectivePeriod != AnalyticsPeriod.MONTHLY && effectivePeriod != AnalyticsPeriod.YEARLY) {
+            throw new IllegalArgumentException("Comparison period must be MONTHLY or YEARLY");
+        }
+        LocalDate effectiveDate = date != null ? date : referenceDate;
+        if (effectiveDate.getYear() < 1
+                || effectiveDate.getYear() > 9999
+                || (effectivePeriod == AnalyticsPeriod.YEARLY && effectiveDate.getYear() <= 1)
+                || (effectivePeriod == AnalyticsPeriod.MONTHLY
+                        && effectiveDate.getYear() == 1
+                        && effectiveDate.getMonthValue() == 1)) {
+            throw new IllegalArgumentException(
+                    "Comparison date must keep current and previous periods within years 0001 to 9999");
+        }
+
+        LocalDate currentStart;
+        LocalDate currentEnd;
+        LocalDate previousStart;
+        LocalDate previousEnd;
+        if (effectivePeriod == AnalyticsPeriod.MONTHLY) {
+            currentStart = effectiveDate.withDayOfMonth(1);
+            currentEnd = effectiveDate.withDayOfMonth(effectiveDate.lengthOfMonth());
+            previousStart = currentStart.minusMonths(1);
+            previousEnd = previousStart.withDayOfMonth(previousStart.lengthOfMonth());
+        } else {
+            currentStart = effectiveDate.withDayOfYear(1);
+            currentEnd = effectiveDate.withDayOfYear(effectiveDate.lengthOfYear());
+            previousStart = currentStart.minusYears(1);
+            previousEnd = previousStart.withDayOfYear(previousStart.lengthOfYear());
+        }
+
+        Users user = usersRepository.findByUsernameAndDeletedAtIsNull(username)
+                .orElseThrow(() -> new UsernameNotFoundException("User not found with username: " + username));
+
+        PeriodMetricsSummary currentPeriod = buildPeriodMetricsSummary(user.getId(), currentStart, currentEnd);
+        PeriodMetricsSummary previousPeriod = buildPeriodMetricsSummary(user.getId(), previousStart, previousEnd);
+
+        ComparisonMetricDelta incomeDelta = buildComparisonDelta(
+                currentPeriod.getTotalIncome(), previousPeriod.getTotalIncome());
+        ComparisonMetricDelta expenseDelta = buildComparisonDelta(
+                currentPeriod.getTotalExpense(), previousPeriod.getTotalExpense());
+        ComparisonMetricDelta netCashFlowDelta = buildComparisonDelta(
+                currentPeriod.getNetCashFlow(), previousPeriod.getNetCashFlow());
+        ComparisonMetricDelta savingsRateDelta = buildComparisonDelta(
+                currentPeriod.getSavingsRate(), previousPeriod.getSavingsRate());
+        long transactionCountChange = currentPeriod.getTransactionCount() - previousPeriod.getTransactionCount();
+
+        log.debug("Computed period comparison for user={} period={} referenceDate={} current=[{}..{}] previous=[{}..{}]",
+                username, effectivePeriod, effectiveDate, currentStart, currentEnd, previousStart, previousEnd);
+
+        return PeriodComparisonResponse.builder()
+                .period(effectivePeriod)
+                .referenceDate(effectiveDate)
+                .currencyCode(resolveCurrencyCode(user.getDefaultCurrency()))
+                .currentPeriod(currentPeriod)
+                .previousPeriod(previousPeriod)
+                .income(incomeDelta)
+                .expense(expenseDelta)
+                .netCashFlow(netCashFlowDelta)
+                .savingsRate(savingsRateDelta)
+                .transactionCountChange(transactionCountChange)
+                .build();
+    }
+
+    private PeriodMetricsSummary buildPeriodMetricsSummary(Long userId, LocalDate startDate, LocalDate endDate) {
+        BigDecimal totalIncome = normalizeAmount(transactionsRepository.sumAmountByUserAndOptionalCategoryAndDateBetween(
+                userId, null, CategoryType.INCOME, startDate, endDate));
+        BigDecimal totalExpense = normalizeAmount(transactionsRepository.sumAmountByUserAndOptionalCategoryAndDateBetween(
+                userId, null, CategoryType.EXPENSE, startDate, endDate));
+        BigDecimal netCashFlow = totalIncome.subtract(totalExpense).setScale(2, RoundingMode.HALF_UP);
+        BigDecimal savingsRate = calculatePercentage(netCashFlow, totalIncome);
+        long transactionCount = transactionsRepository.countByUserIdAndTransactionDateBetweenAndDeletedAtIsNull(
+                userId, startDate, endDate);
+
+        return PeriodMetricsSummary.builder()
+                .startDate(startDate)
+                .endDate(endDate)
+                .totalIncome(totalIncome)
+                .totalExpense(totalExpense)
+                .netCashFlow(netCashFlow)
+                .savingsRate(savingsRate)
+                .transactionCount(transactionCount)
+                .build();
+    }
+
+    private ComparisonMetricDelta buildComparisonDelta(BigDecimal current, BigDecimal previous) {
+        BigDecimal normalizedCurrent = normalizeAmount(current);
+        BigDecimal normalizedPrevious = normalizeAmount(previous);
+        BigDecimal change = normalizedCurrent.subtract(normalizedPrevious).setScale(2, RoundingMode.HALF_UP);
+        BigDecimal percentageChange = normalizedPrevious.compareTo(BigDecimal.ZERO) == 0
+                ? ZERO_SCALED
+                : change.multiply(HUNDRED).divide(normalizedPrevious.abs(), 2, RoundingMode.HALF_UP);
+
+        return ComparisonMetricDelta.builder()
+                .current(normalizedCurrent)
+                .previous(normalizedPrevious)
+                .change(change)
+                .percentageChange(percentageChange)
                 .build();
     }
 

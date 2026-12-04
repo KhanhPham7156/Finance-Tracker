@@ -3,6 +3,8 @@ package com.khanhpham.financetracker.controller;
 import com.khanhpham.financetracker.dto.response.AnalyticsSummaryResponse;
 import com.khanhpham.financetracker.dto.response.BalanceHistoryResponse;
 import com.khanhpham.financetracker.dto.response.CategoryAnalyticsResponse;
+import com.khanhpham.financetracker.dto.response.PeriodComparisonResponse;
+import com.khanhpham.financetracker.dto.response.TopCategoriesResponse;
 import com.khanhpham.financetracker.model.enums.AnalyticsPeriod;
 import com.khanhpham.financetracker.model.enums.CategoryType;
 import com.khanhpham.financetracker.service.AnalyticsService;
@@ -57,6 +59,27 @@ public class AnalyticsController {
         String username = extractUsername(authentication);
         BalanceHistoryResponse response = analyticsService.getBalanceHistory(
                 username, accountId, startDate, endDate, interval);
+        return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/top-categories")
+    public ResponseEntity<TopCategoriesResponse> getTopCategories(
+            Authentication authentication,
+            @RequestParam(required = false) Integer limit,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
+        String username = extractUsername(authentication);
+        TopCategoriesResponse response = analyticsService.getTopCategories(username, limit, startDate, endDate);
+        return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/comparison")
+    public ResponseEntity<PeriodComparisonResponse> getPeriodComparison(
+            Authentication authentication,
+            @RequestParam(required = false) AnalyticsPeriod period,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        String username = extractUsername(authentication);
+        PeriodComparisonResponse response = analyticsService.getPeriodComparison(username, period, date);
         return ResponseEntity.ok(response);
     }
 
