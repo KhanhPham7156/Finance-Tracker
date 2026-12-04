@@ -104,7 +104,7 @@ Base URL: `/api/v1` — Organized by phase to align 1:1 with [`docs/roadmap.md`]
 ### Analytics (`/api/v1/analytics`)
 | Method | Endpoint | Query Parameters | Description | Status |
 |---|---|---|---|---|
-| GET | `/api/v1/analytics/summary` | `period` (`DAILY`/`WEEKLY`/`MONTHLY`/`YEARLY`), `startDate`, `endDate` | Total income, expense, net cash flow, and savings rate | ⏳ Planned |
+| GET | `/api/v1/analytics/summary` | `period` (`DAILY`/`WEEKLY`/`MONTHLY`/`YEARLY`), `startDate`, `endDate` | Total income, expense, net cash flow, and savings rate | ✅ Implemented |
 | GET | `/api/v1/analytics/categories` | `type` (`INCOME`/`EXPENSE`), `startDate`, `endDate` | Spending/income breakdown (%) by category (pie/donut chart) | ⏳ Planned |
 | GET | `/api/v1/analytics/balance-history` | `accountId`, `startDate`, `endDate`, `interval` | Account balance / net worth history over time (line chart) | ⏳ Planned |
 | GET | `/api/v1/analytics/top-categories` | `limit`, `startDate`, `endDate` | Top spending categories ranked by total expense | ⏳ Planned |
