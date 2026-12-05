@@ -49,3 +49,25 @@ out/
 .vite/
 .turbo/
 *.local
+
+### Impeccable runtime ###
+**/.impeccable/
+
+### Python / Skill scripts ###
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+### Testing & Coverage ###
+coverage/
+playwright-report/
+test-results/
+
+### Logs & Temp ###
+logs/
+tmp/
+temp/
+.cache/
+bin/
