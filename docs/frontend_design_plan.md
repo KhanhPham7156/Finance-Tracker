@@ -46,7 +46,7 @@
 
 ### Task 1: Design Tokens, Typography & Theme Store
 
-- [ ] **Task 1 Complete**
+- [x] **Task 1 Complete**
 
 **Files:**
 - Modify: `frontend/index.html`
