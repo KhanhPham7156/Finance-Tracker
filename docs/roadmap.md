@@ -57,6 +57,8 @@ Single-source-of-truth roadmap for the monorepo (`backend/` Spring Boot 4.x + `f
   - [x] `GET /top-categories` & `GET /comparison` (this month vs last month)
 - [ ] **Web Frontend (`frontend/`):**
   - [x] Monorepo setup & Vite + React 19 + TypeScript + Tailwind CSS v4 + TanStack Query + Axios JWT refresh + Zustand + `decimal.js` + Recharts
+  - [x] Design tokens (`tokens.css` → Tailwind CSS v4 `@theme inline`), typography (`IBM Plex Sans` + `IBM Plex Mono`), and Light/Dark `themeStore` (10 unit tests)
+  - [x] Shared accessible UI primitives (`Button`, `Card`, `Badge`, `Input`, `Select`, `Pagination`, `Modal` with focus trap & `dirtyGuard`, decoupled `Toast`/`toastStore`, `EmptyState`, `Skeleton` — 9 unit tests)
   - [ ] Auth flow (Login, Register, Logout, auto-refresh session)
   - [ ] Accounts & Categories management pages
   - [ ] Transactions list (filters, search, pagination) + Create/Edit/Delete modal
