@@ -76,7 +76,7 @@ Expected: Exit code `0`.
 
 ### Task 2: Shared Accessible UI Primitives
 
-- [ ] **Task 2 Complete**
+- [x] **Task 2 Complete**
 
 **Files:**
 - Create: `frontend/src/components/ui/Button.tsx`
