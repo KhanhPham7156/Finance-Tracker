@@ -1,1 +1,229 @@
 @import "tailwindcss";
+
+/* Design Tokens - Personal Finance Manager (Light & Dark Modes) */
+/* Source of truth: design-system/personal-finance-manager/tokens.css & MASTER.md */
+
+/* === SEMANTIC (LIGHT MODE — DEFAULT) === */
+:root {
+  color-scheme: light;
+  accent-color: var(--color-accent);
+  caret-color: var(--color-accent);
+  scrollbar-color: var(--color-input-border) transparent;
+  scrollbar-width: thin;
+
+  /* Core */
+  --color-primary: #0F172A;
+  --color-on-primary: #FFFFFF;
+  --color-secondary: #1E3A8A;
+  --color-on-secondary: #FFFFFF;
+  --color-accent: #1D4ED8;
+  --color-on-accent: #FFFFFF;
+  --color-background: #F8FAFC;
+  --color-foreground: #020617;
+  --color-card: #FFFFFF;
+  --color-card-foreground: #020617;
+  --color-muted: #E8ECF1;
+  --color-muted-foreground: #475569;
+  --color-border: #E2E8F0;
+  --color-input-border: #64748B;
+  --color-destructive: #DC2626;
+  --color-on-destructive: #FFFFFF;
+  --color-ring: #1D4ED8;
+  --color-selection: rgba(29, 78, 216, 0.16);
+
+  /* Finance Semantic */
+  --color-income: #047857;
+  --color-income-subtle: #ECFDF5;
+  --color-expense: #B91C1C;
+  --color-expense-subtle: #FEF2F2;
+  --color-warning: #B45309;
+  --color-warning-subtle: #FFFBEB;
+  --color-transfer: #1D4ED8;
+  --color-transfer-subtle: #EFF6FF;
+
+  /* Data Visualization (Recharts) */
+  --color-chart-1: #1D4ED8;
+  --color-chart-2: #047857;
+  --color-chart-3: #B45309;
+  --color-chart-4: #6D28D9;
+  --color-chart-5: #0F766E;
+  --color-chart-grid: #E2E8F0;
+
+  /* Typography */
+  --font-heading: "IBM Plex Sans", sans-serif;
+  --font-body: "IBM Plex Sans", sans-serif;
+  --font-mono: "IBM Plex Mono", monospace;
+
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-base: 14px;
+  --text-md: 15px;
+  --text-lg: 18px;
+  --text-xl: 24px;
+  --text-2xl: 26px;
+
+  /* Spacing */
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 32px;
+  --space-2xl: 48px;
+  --space-3xl: 64px;
+
+  /* Radius */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 16px;
+  --radius-full: 9999px;
+
+  /* Shadows */
+  --shadow-sm: 0 1px 2px rgba(2, 6, 23, 0.05);
+  --shadow-md: 0 4px 6px rgba(2, 6, 23, 0.08);
+  --shadow-lg: 0 10px 15px rgba(2, 6, 23, 0.1);
+  --shadow-xl: 0 20px 25px rgba(2, 6, 23, 0.15);
+}
+
+/* === SEMANTIC (DARK MODE) === */
+[data-theme="dark"],
+.dark {
+  color-scheme: dark;
+
+  /* Core */
+  --color-primary: #F8FAFC;
+  --color-on-primary: #0F172A;
+  --color-secondary: #60A5FA;
+  --color-on-secondary: #0F172A;
+  --color-accent: #2563EB;
+  --color-on-accent: #FFFFFF;
+  --color-background: #0B1120;
+  --color-foreground: #F8FAFC;
+  --color-card: #131C31;
+  --color-card-foreground: #F8FAFC;
+  --color-muted: #1E293B;
+  --color-muted-foreground: #94A3B8;
+  --color-border: #334155;
+  --color-input-border: #64748B;
+  --color-destructive: #DC2626;
+  --color-on-destructive: #FFFFFF;
+  --color-ring: #60A5FA;
+  --color-selection: rgba(96, 165, 250, 0.28);
+
+  /* Finance Semantic */
+  --color-income: #34D399;
+  --color-income-subtle: rgba(16, 185, 129, 0.14);
+  --color-expense: #F87171;
+  --color-expense-subtle: rgba(239, 68, 68, 0.14);
+  --color-warning: #FBBF24;
+  --color-warning-subtle: rgba(245, 158, 11, 0.14);
+  --color-transfer: #60A5FA;
+  --color-transfer-subtle: rgba(59, 130, 246, 0.14);
+
+  /* Data Visualization (Recharts) */
+  --color-chart-1: #60A5FA;
+  --color-chart-2: #34D399;
+  --color-chart-3: #FBBF24;
+  --color-chart-4: #A78BFA;
+  --color-chart-5: #2DD4BF;
+  --color-chart-grid: #334155;
+
+  /* Shadows */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 4px 8px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 10px 20px rgba(0, 0, 0, 0.5);
+  --shadow-xl: 0 20px 30px rgba(0, 0, 0, 0.6);
+}
+
+/* === TAILWIND CSS v4 THEME MAPPING === */
+@theme inline {
+  /* Core semantic colors */
+  --color-primary: var(--color-primary);
+  --color-on-primary: var(--color-on-primary);
+  --color-secondary: var(--color-secondary);
+  --color-on-secondary: var(--color-on-secondary);
+  --color-accent: var(--color-accent);
+  --color-on-accent: var(--color-on-accent);
+  --color-background: var(--color-background);
+  --color-foreground: var(--color-foreground);
+  --color-card: var(--color-card);
+  --color-card-foreground: var(--color-card-foreground);
+  --color-muted: var(--color-muted);
+  --color-muted-foreground: var(--color-muted-foreground);
+  --color-border: var(--color-border);
+  --color-input-border: var(--color-input-border);
+  --color-destructive: var(--color-destructive);
+  --color-on-destructive: var(--color-on-destructive);
+  --color-ring: var(--color-ring);
+  --color-selection: var(--color-selection);
+
+  /* Finance semantic colors */
+  --color-income: var(--color-income);
+  --color-income-subtle: var(--color-income-subtle);
+  --color-expense: var(--color-expense);
+  --color-expense-subtle: var(--color-expense-subtle);
+  --color-warning: var(--color-warning);
+  --color-warning-subtle: var(--color-warning-subtle);
+  --color-transfer: var(--color-transfer);
+  --color-transfer-subtle: var(--color-transfer-subtle);
+
+  /* Data visualization colors */
+  --color-chart-1: var(--color-chart-1);
+  --color-chart-2: var(--color-chart-2);
+  --color-chart-3: var(--color-chart-3);
+  --color-chart-4: var(--color-chart-4);
+  --color-chart-5: var(--color-chart-5);
+  --color-chart-grid: var(--color-chart-grid);
+
+  /* Typography */
+  --font-sans: var(--font-body);
+  --font-heading: var(--font-heading);
+  --font-mono: var(--font-mono);
+
+  /* Radius */
+  --radius-sm: var(--radius-sm);
+  --radius-md: var(--radius-md);
+  --radius-lg: var(--radius-lg);
+  --radius-xl: var(--radius-xl);
+  --radius-full: var(--radius-full);
+
+  /* Shadows */
+  --shadow-sm: var(--shadow-sm);
+  --shadow-md: var(--shadow-md);
+  --shadow-lg: var(--shadow-lg);
+  --shadow-xl: var(--shadow-xl);
+}
+
+/* === BASE & UTILITIES === */
+body {
+  font-family: var(--font-body);
+}
+
+.mono-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+::selection {
+  background: var(--color-selection);
+  color: var(--color-foreground);
+}
+
+a {
+  text-underline-offset: 0.18em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html:focus-within {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
