@@ -1,5 +1,12 @@
 {
   "skills": {
+    "impeccable": {
+      "commit": "fd00b34ef636a3b69b82e500b18370664dc9274e",
+      "computedHash": "aa961604eb0ff06cbb77a93957b8cdf3d250a9effcd76ef034f8504ef668a340",
+      "skillPath": ".agents/skills/impeccable/SKILL.md",
+      "source": "pbakaus/impeccable",
+      "sourceType": "github"
+    },
     "ui-ux-pro-max": {
       "commit": "0cc7527f7ab6308c7049d548f4e12e4ab58c09bb",
       "computedHash": "1278bb1015513bf76eead72ee7ef477a810a79e150dfc1f28bc99449294c2654",

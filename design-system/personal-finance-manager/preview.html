@@ -1,295 +1,3377 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light">
-  <title>Personal Finance Manager design system preview</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;500;600;700&amp;display=swap">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Personal Finance Manager: Design System</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./tokens.css" />
   <style>
-    :root {
-    --color-primary: #0F172A;
-    --color-on-primary: #FFFFFF;
-    --color-secondary: #1E3A8A;
-    --color-on-secondary: #FFFFFF;
-    --color-accent: #A16207;
-    --color-on-accent: #FFFFFF;
-    --color-background: #F8FAFC;
-    --color-foreground: #020617;
-    --color-card: #FFFFFF;
-    --color-card-foreground: #020617;
-    --color-muted: #E8ECF1;
-    --color-muted-foreground: #475569;
-    --color-border: #E2E8F0;
-    --color-destructive: #DC2626;
-    --color-on-destructive: #FFFFFF;
-    --color-ring: #0F172A;
-      --font-heading: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
-      --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
-    }
-    *, *::before, *::after { box-sizing: border-box; }
-    html { font-size: 16px; }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
     body {
       margin: 0;
-      min-height: 100vh;
       font-family: var(--font-body);
-      background: #F8FAFC;
-      color: #020617;
+      font-size: var(--text-base);
+      background: var(--color-background);
+      color: var(--color-foreground);
       line-height: 1.5;
+      transition: background-color 200ms ease, color 200ms ease;
     }
-    a:focus-visible,
-    button:focus-visible,
-    input:focus-visible {
-      outline: 3px solid #0F172A;
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    .skip-link {
+      position: absolute;
+      left: -9999px;
+      top: 0;
+      z-index: 100;
+      padding: 10px 16px;
+      background: var(--color-accent);
+      color: var(--color-on-accent);
+      font-weight: 600;
+      text-decoration: none;
+      border-radius: var(--radius-sm);
+    }
+    .skip-link:focus {
+      left: var(--space-md);
+      top: var(--space-md);
+      outline: 2px solid var(--color-ring);
       outline-offset: 2px;
     }
-    header, main {
-      width: min(1100px, calc(100% - 2rem));
-      margin-inline: auto;
+
+    .mono-num {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
     }
-    header {
-      padding: 2.5rem 0 1.5rem;
-      border-bottom: 1px solid #E2E8F0;
-    }
-    .eyebrow {
-      margin: 0 0 0.35rem;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      font-size: 0.75rem;
-      color: #475569;
-    }
-    h1, h2, h3, .specimen-heading {
-      font-family: var(--font-heading);
-      line-height: 1.2;
-      margin: 0 0 0.5rem;
-    }
-    html[dir="rtl"] h1, html[dir="rtl"] h2, html[dir="rtl"] h3, html[dir="rtl"] .specimen-heading {
-      letter-spacing: 0;
-    }
-    [dir="auto"] { unicode-bidi: isolate; }
-    h1 { font-size: 2.25rem; }
-    h2 { font-size: 1.5rem; }
-    h3 { font-size: 1.2rem; }
-    main { padding: 2rem 0 4rem; display: grid; gap: 2.5rem; }
-    section {
-      background: #FFFFFF;
-      color: #020617;
-      border: 1px solid #E2E8F0;
-      border-radius: 12px;
-      padding: 1.5rem;
-    }
-    .swatches {
-      list-style: none;
-      margin: 1rem 0 0;
-      padding: 0;
+
+    /* App Shell Layout */
+    .app-shell {
       display: grid;
-      gap: 0.75rem;
-      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      grid-template-columns: 228px minmax(0, 1fr);
+      min-height: 100vh;
     }
-    .swatch {
+
+    .sidebar {
+      min-height: 100vh;
+      padding: var(--space-lg) var(--space-md);
+      background: var(--color-card);
+      border-right: 1px solid var(--color-border);
+    }
+    .sidebar-inner {
+      position: sticky;
+      top: var(--space-lg);
       display: flex;
-      gap: 0.75rem;
-      align-items: flex-start;
+      flex-direction: column;
+      gap: var(--space-lg);
     }
-    .swatch-chip {
-      width: 3rem;
-      height: 3rem;
-      border-radius: 8px;
-      border: 1px solid #E2E8F0;
+
+    .sidebar-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0 4px;
+    }
+    .brand-mark {
+      width: 30px;
+      height: 30px;
+      border-radius: var(--radius-md);
+      background: var(--color-primary);
+      color: var(--color-on-primary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
       flex-shrink: 0;
     }
-    .swatch-meta p { margin: 0; font-size: 0.9rem; }
-    .swatch-role { font-weight: 600; }
-    .swatch-contrast { color: #475569; }
-    code { font-size: 0.85em; }
-    .badge {
-      display: inline-block;
-      margin-inline-start: 0.35rem;
-      padding: 0.05rem 0.4rem;
-      border-radius: 999px;
-      font-size: 0.75rem;
+    .brand-name {
+      font-size: var(--text-base);
       font-weight: 700;
-      letter-spacing: 0.04em;
+      letter-spacing: -0.01em;
+      line-height: 1.2;
     }
-    .badge-aaa { background: #0F172A; color: #FFFFFF; }
-    .badge-aa { background: #E8ECF1; color: #475569; }
-    .badge-fail { background: #DC2626; color: #FFFFFF; }
-    .type-scale { display: grid; gap: 0.75rem; }
-    .type-scale p { margin: 0; max-width: 42rem; }
-    .btn-row {
+    .brand-sub {
+      font-size: var(--text-xs);
+      color: var(--color-muted-foreground);
+    }
+
+    .sidebar-footer {
+      margin-top: auto;
+      padding-top: var(--space-md);
+      border-top: 1px solid var(--color-border);
+    }
+    .ref-toggle-btn {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      padding: 8px 12px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--color-border);
+      background: var(--color-background);
+      color: var(--color-muted-foreground);
+      font-family: inherit;
+      font-size: var(--text-xs);
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease;
+    }
+    .ref-toggle-btn:hover { background: var(--color-muted); color: var(--color-foreground); }
+    .ref-toggle-btn:focus-visible { outline: 2px solid var(--color-ring); outline-offset: 2px; }
+    .ref-toggle-btn[aria-pressed="true"] {
+      background: var(--color-transfer-subtle);
+      color: var(--color-transfer);
+      border-color: var(--color-transfer);
+    }
+    .ref-subnav {
       display: flex;
       flex-wrap: wrap;
-      gap: 0.75rem;
-      margin: 0.75rem 0;
+      gap: var(--space-xs);
+      margin-bottom: var(--space-lg);
+      padding-bottom: var(--space-md);
+      border-bottom: 1px solid var(--color-border);
     }
-    .btn {
-      font-family: var(--font-body);
+    .nav-group-label {
+      font-size: var(--text-xs);
       font-weight: 600;
-      font-size: 1rem;
-      padding: 12px 24px;
-      border-radius: 8px;
-      border: 2px solid transparent;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--color-muted-foreground);
+      padding: 0 10px;
+      margin: 0 0 6px;
+    }
+    .nav-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 12px;
+      border-radius: var(--radius-md);
+      font-size: var(--text-base);
+      font-weight: 500;
+      color: var(--color-muted-foreground);
+      text-decoration: none;
       cursor: pointer;
-      transition: opacity 200ms ease, transform 200ms ease, box-shadow 200ms ease;
-    }
-    .btn-primary { background: #0F172A; color: #FFFFFF; }
-    .btn-secondary {
+      border: 0;
       background: transparent;
-      color: #0F172A;
-      border-color: #1E3A8A;
+      text-align: left;
+      font-family: inherit;
+      width: 100%;
+      transition: background-color 180ms ease, color 180ms ease;
     }
-    .btn-accent { background: #A16207; color: #FFFFFF; }
-    .btn-destructive { background: #DC2626; color: #FFFFFF; }
-    .btn:hover, .btn.is-hover {
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
-      transform: translateY(-1px);
+    .nav-item:hover { background: var(--color-muted); color: var(--color-foreground); }
+    .nav-item:focus-visible { outline: 2px solid var(--color-ring); outline-offset: 2px; }
+    .nav-item.is-active {
+      background: var(--color-transfer-subtle);
+      color: var(--color-transfer);
+      font-weight: 600;
     }
-    .btn:focus-visible, .btn.is-focus {
-      outline: 3px solid #0F172A;
+
+    .shell-main {
+      min-width: 0;
+      padding: var(--space-lg) var(--space-xl) var(--space-3xl);
+      max-width: 1120px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-md);
+      padding-bottom: var(--space-md);
+      border-bottom: 1px solid var(--color-border);
+      margin-bottom: var(--space-lg);
+    }
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: var(--space-sm);
+    }
+    .topbar-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-sm);
+    }
+
+    .title-group h1 {
+      margin: 0;
+      font-size: var(--text-xl);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      text-wrap: balance;
+    }
+
+    .title-group p {
+      margin: 2px 0 0;
+      color: var(--color-muted-foreground);
+      font-size: var(--text-sm);
+    }
+
+    .view-panel[hidden] { display: none; }
+
+    section { margin-bottom: var(--space-2xl); scroll-margin-top: var(--space-lg); }
+    section:last-child { margin-bottom: 0; }
+    .section-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      margin-bottom: var(--space-md);
+    }
+    h2 {
+      font-size: var(--text-lg);
+      font-weight: 600;
+      margin: 0 0 var(--space-md);
+      letter-spacing: -0.01em;
+      text-wrap: balance;
+    }
+    .section-head h2 { margin-bottom: 0; }
+    .section-meta {
+      font-size: var(--text-xs);
+      color: var(--color-muted-foreground);
+    }
+    h3 {
+      font-size: var(--text-base);
+      font-weight: 600;
+      margin: 0 0 var(--space-md);
+      color: var(--color-muted-foreground);
+    }
+
+    /* KPI Strip — Clear Primacy for Net Worth */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+      gap: var(--space-md);
+    }
+    @media (min-width: 768px) {
+      .kpi-grid {
+        grid-template-columns: 1.35fr 1fr 1fr;
+      }
+    }
+    .card {
+      background: var(--color-card);
+      color: var(--color-card-foreground);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-md);
+      padding: 20px;
+      transition: border-color 200ms ease, box-shadow 200ms ease, background-color 200ms ease;
+    }
+    .card-interactive {
+      text-align: left;
+      font-family: inherit;
+      font-size: inherit;
+      color: inherit;
+      width: 100%;
+      cursor: pointer;
+    }
+    .card-interactive:hover {
+      border-color: var(--color-accent);
+      box-shadow: var(--shadow-sm);
+    }
+    .card-interactive:focus-visible {
+      outline: 2px solid var(--color-ring);
       outline-offset: 2px;
     }
-    .btn:disabled, .btn.is-disabled {
-      opacity: 0.45;
-      cursor: not-allowed;
-      transform: none;
+    .card-interactive.is-filtered {
+      border-color: var(--color-accent);
+      background: var(--color-transfer-subtle);
     }
-    .state-label {
-      font-size: 0.8rem;
-      color: #475569;
-      margin: 0.25rem 0 0;
+    .kpi-card-primary {
+      border-color: var(--color-input-border);
+      box-shadow: var(--shadow-sm);
     }
-    .preview-card {
-      background: #FFFFFF;
-      color: #020617;
-      border: 1px solid #E2E8F0;
-      border-radius: 12px;
-      padding: 1.5rem;
-      box-shadow: 0 4px 6px rgba(0,0,0,0.1);
-      max-width: 28rem;
+    .kpi-meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-sm);
+      margin-top: 10px;
     }
-    .field { display: grid; gap: 0.35rem; max-width: 28rem; }
-    .field + .field { margin-top: 1rem; }
-    label { font-weight: 600; }
-    input[type="text"], input[type="email"] {
-      font: inherit;
-      padding: 12px 16px;
-      border: 1px solid #E2E8F0;
-      border-radius: 8px;
-      background: #F8FAFC;
-      color: #020617;
+    .kpi-card .kpi-meta-row .badge { margin-top: 0; }
+    .kpi-cashflow {
+      font-size: var(--text-xs);
+      color: var(--color-muted-foreground);
+      font-weight: 500;
     }
-    input[aria-invalid="true"] {
-      border-color: #DC2626;
+
+    /* Live Account Balances Strip */
+    .accounts-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+      gap: var(--space-md);
+      margin-top: var(--space-md);
     }
-    .help { margin: 0; color: #475569; font-size: 0.9rem; }
-    .error {
-      margin: 0;
-      color: #FFFFFF;
-      background: #DC2626;
-      font-size: 0.9rem;
+    .account-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-md);
+      padding: 14px 16px;
+    }
+    .account-name {
+      font-size: var(--text-sm);
       font-weight: 600;
-      padding: 0.4rem 0.6rem;
-      border-radius: 6px;
+      color: var(--color-foreground);
     }
-    .notes { color: #475569; }
-    @media (prefers-reduced-motion: reduce) {
-      *, *::before, *::after {
-        animation: none !important;
-        transition: none !important;
-        scroll-behavior: auto !important;
+    .account-type {
+      font-size: var(--text-xs);
+      color: var(--color-muted-foreground);
+      margin-top: 2px;
+    }
+    .account-balance {
+      font-size: var(--text-md);
+      font-weight: 700;
+      color: var(--color-foreground);
+      white-space: nowrap;
+    }
+    .kpi-label {
+      font-size: var(--text-xs);
+      font-weight: 600;
+      color: var(--color-muted-foreground);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .kpi-value {
+      margin-top: var(--space-sm);
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      overflow-wrap: anywhere;
+    }
+    .kpi-card-primary .kpi-value {
+      font-size: clamp(26px, 3vw, 30px);
+    }
+
+    /* Badges & Tags */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      font-size: var(--text-xs);
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .kpi-card .badge { margin-top: 10px; }
+    .badge-income { background: var(--color-income-subtle); color: var(--color-income); }
+    .badge-expense { background: var(--color-expense-subtle); color: var(--color-expense); }
+    .badge-warning { background: var(--color-warning-subtle); color: var(--color-warning); }
+    .badge-transfer { background: var(--color-transfer-subtle); color: var(--color-transfer); }
+    .badge-muted { background: var(--color-muted); color: var(--color-muted-foreground); }
+
+    .cat-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 2px 8px;
+      border-radius: var(--radius-sm);
+      font-size: var(--text-sm);
+      font-weight: 500;
+      white-space: nowrap;
+    }
+    .cat-income { background: var(--color-income-subtle); color: var(--color-income); }
+    .cat-expense { background: var(--color-expense-subtle); color: var(--color-expense); }
+    .cat-transfer { background: var(--color-transfer-subtle); color: var(--color-transfer); }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-sm);
+      padding: 9px 14px;
+      border-radius: var(--radius-sm);
+      font-family: inherit;
+      font-size: var(--text-base);
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid transparent;
+      white-space: nowrap;
+      transition: opacity 180ms ease, background-color 180ms ease, border-color 180ms ease, transform 180ms ease;
+    }
+    .btn[hidden] { display: none; }
+    .btn:focus-visible { outline: 2px solid var(--color-ring); outline-offset: 2px; }
+    .btn:active:not(:disabled) { transform: translateY(0); opacity: 0.88; }
+    .btn:disabled {
+      background: var(--color-muted);
+      color: var(--color-muted-foreground);
+      border-color: var(--color-border);
+      cursor: not-allowed;
+    }
+    .btn-primary { background: var(--color-accent); color: var(--color-on-accent); }
+    .btn-primary:hover:not(:disabled) { opacity: 0.92; transform: translateY(-1px); }
+    .btn-navy { background: var(--color-primary); color: var(--color-on-primary); }
+    .btn-navy:hover:not(:disabled) { opacity: 0.9; }
+    .btn-secondary { background: transparent; color: var(--color-foreground); border-color: var(--color-input-border); }
+    .btn-secondary:hover:not(:disabled) { background: var(--color-muted); }
+    .btn-destructive { background: var(--color-destructive); color: var(--color-on-destructive); }
+    .btn-destructive:hover:not(:disabled) { opacity: 0.9; }
+    .btn-icon {
+      padding: 8px;
+      width: 36px;
+      height: 36px;
+    }
+    .btn-sm {
+      padding: 6px 10px;
+      font-size: var(--text-xs);
+    }
+    .btn.mobile-menu-btn,
+    .btn.drawer-close-btn { display: none; }
+
+    /* Inputs & Controls */
+    .field-label {
+      display: block;
+      font-size: var(--text-sm);
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+    .search-wrap {
+      position: relative;
+      flex: 1 1 220px;
+      min-width: 180px;
+      max-width: 300px;
+    }
+    .input,
+    .select {
+      width: 100%;
+      min-width: 0;
+      background: var(--color-card);
+      color: var(--color-foreground);
+      border: 1px solid var(--color-input-border);
+      border-radius: var(--radius-lg);
+      padding: 9px 12px;
+      font-family: inherit;
+      font-size: var(--text-md);
+      transition: border-color 180ms ease, box-shadow 180ms ease;
+    }
+    .select {
+      width: auto;
+      min-width: 140px;
+      font-size: var(--text-base);
+      cursor: pointer;
+    }
+    .modal .select { width: 100%; }
+    .search-wrap .input { padding-right: 40px; }
+    .kbd-hint {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 1;
+      padding: 3px 6px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--color-input-border);
+      background: transparent;
+      color: inherit;
+    }
+    .btn-primary .kbd-hint {
+      border-color: rgba(255, 255, 255, 0.45);
+      color: var(--color-on-accent);
+    }
+    .search-kbd {
+      position: absolute;
+      right: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      pointer-events: none;
+      color: var(--color-muted-foreground);
+      border-color: var(--color-border);
+      background: var(--color-muted);
+      opacity: 1;
+    }
+    .search-kbd[hidden] { display: none; }
+    @media (pointer: coarse), (max-width: 960px) {
+      .kbd-hint { display: none; }
+    }
+    .input::placeholder { color: var(--color-muted-foreground); }
+    .input:focus-visible,
+    .select:focus-visible { outline: 2px solid var(--color-ring); outline-offset: 2px; border-color: var(--color-ring); }
+    .input:disabled { background: var(--color-muted); color: var(--color-muted-foreground); cursor: not-allowed; }
+    .input[aria-invalid="true"],
+    .select[aria-invalid="true"],
+    .input-error { border-color: var(--color-destructive); }
+    .field-error {
+      margin: var(--space-xs) 0 0;
+      font-size: var(--text-xs);
+      color: var(--color-expense);
+      font-weight: 500;
+    }
+    .field-error[hidden] { display: none; }
+    .field-hint {
+      margin: var(--space-xs) 0 0;
+      font-size: var(--text-xs);
+      color: var(--color-muted-foreground);
+    }
+    .field-hint[hidden] { display: none; }
+    .clear-btn {
+      position: absolute;
+      right: 4px;
+      top: 50%;
+      transform: translateY(-50%);
+      border: 0;
+      background: transparent;
+      color: var(--color-muted-foreground);
+      width: 32px;
+      height: 32px;
+      border-radius: var(--radius-sm);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .clear-btn:hover { background: var(--color-muted); color: var(--color-foreground); }
+    .clear-btn:focus-visible { outline: 2px solid var(--color-ring); }
+    .clear-btn[hidden] { display: none; }
+
+    /* Compact Transactions Toolbar & Table */
+    .tx-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      margin-bottom: var(--space-md);
+    }
+    .filter-group,
+    .action-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-sm);
+    }
+    .filter-group { flex: 1 1 auto; }
+    .active-filter-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: var(--radius-full);
+      background: var(--color-transfer-subtle);
+      color: var(--color-transfer);
+      border: 1px solid var(--color-transfer);
+      font-size: var(--text-xs);
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .active-filter-chip[hidden] { display: none; }
+    .active-filter-chip:focus-visible { outline: 2px solid var(--color-ring); outline-offset: 2px; }
+
+    .table-wrap {
+      overflow-x: auto;
+      border-radius: var(--radius-md);
+    }
+    table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: var(--text-base);
+      background: var(--color-card);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+    }
+    th, td {
+      padding: 12px 14px;
+      text-align: left;
+      border-bottom: 1px solid var(--color-border);
+      vertical-align: middle;
+    }
+    th {
+      font-size: var(--text-xs);
+      font-weight: 600;
+      color: var(--color-muted-foreground);
+      background: var(--color-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    tbody tr:last-child td { border-bottom: none; }
+    tbody tr.tx-row { cursor: pointer; }
+    tbody tr.tx-row:hover td { background: var(--color-background); }
+    .date-cell { white-space: nowrap; color: var(--color-muted-foreground); font-size: var(--text-sm); }
+    .desc-cell { max-width: 320px; overflow-wrap: anywhere; }
+    .desc-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border: 0;
+      background: transparent;
+      color: var(--color-foreground);
+      font-family: inherit;
+      font-size: inherit;
+      font-weight: 500;
+      padding: 0;
+      text-align: left;
+      cursor: pointer;
+    }
+    .desc-edit-icon {
+      opacity: 0;
+      color: var(--color-muted-foreground);
+      flex-shrink: 0;
+      transition: opacity 150ms ease;
+    }
+    tbody tr.tx-row:hover .desc-edit-icon,
+    tbody tr.tx-row:focus-within .desc-edit-icon {
+      opacity: 1;
+    }
+    .desc-btn:hover { color: var(--color-accent); text-decoration: underline; text-underline-offset: 0.18em; }
+    .desc-btn:focus-visible { outline: 2px solid var(--color-ring); outline-offset: 2px; border-radius: 2px; }
+    .check-cell {
+      width: 44px;
+      padding: 4px 8px;
+      text-align: center;
+    }
+    .check-hit {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 32px;
+      min-height: 32px;
+      cursor: pointer;
+    }
+    .sort-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      border: 0;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      text-transform: inherit;
+      letter-spacing: inherit;
+      padding: 4px 2px;
+      cursor: pointer;
+      border-radius: 2px;
+    }
+    .sort-btn:focus-visible { outline: 2px solid var(--color-ring); outline-offset: 2px; }
+    .row-check {
+      width: 16px;
+      height: 16px;
+      margin: 0;
+      cursor: pointer;
+      accent-color: var(--color-accent);
+    }
+    .num {
+      text-align: right;
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .income-text { color: var(--color-income); }
+    .expense-text { color: var(--color-expense); }
+    .transfer-text { color: var(--color-transfer); }
+    .table-empty-cell {
+      text-align: center;
+      padding: var(--space-xl) var(--space-md);
+      color: var(--color-muted-foreground);
+    }
+    .table-empty-cell p { margin: 0 0 var(--space-sm); font-size: var(--text-sm); }
+
+    /* Budgets Grid (All 4 Expense Categories) */
+    .budget-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+      gap: var(--space-md);
+    }
+    .budget-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: var(--space-sm);
+      margin-bottom: 4px;
+    }
+    .budget-filter-cue {
+      font-size: var(--text-xs);
+      color: var(--color-muted-foreground);
+      font-weight: 500;
+    }
+    .budget-status-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      margin-bottom: 10px;
+    }
+    .budget-amounts {
+      display: block;
+      font-size: var(--text-sm);
+      color: var(--color-muted-foreground);
+      margin-bottom: 10px;
+      white-space: nowrap;
+    }
+    .progress-track {
+      height: 8px;
+      background: var(--color-muted);
+      border-radius: var(--radius-full);
+      overflow: hidden;
+    }
+    .progress-fill { height: 100%; border-radius: var(--radius-full); transition: width 220ms ease; }
+    .fill-income { background: var(--color-income); }
+    .fill-warning { background: var(--color-warning); }
+    .fill-expense { background: var(--color-expense); }
+
+    /* Spending Mix Chart (Uses --color-chart-1..5) */
+    .spending-mix-card {
+      margin-top: var(--space-md);
+      padding: 16px 20px;
+    }
+    .spending-mix-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      margin-bottom: 12px;
+    }
+    .spending-mix-title {
+      font-size: var(--text-sm);
+      font-weight: 600;
+      color: var(--color-foreground);
+    }
+    .spending-mix-svg {
+      display: block;
+      width: 100%;
+      height: 14px;
+      border-radius: var(--radius-full);
+      overflow: hidden;
+      background: var(--color-muted);
+    }
+    .spending-mix-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px 20px;
+      margin-top: 12px;
+      font-size: var(--text-xs);
+      color: var(--color-muted-foreground);
+    }
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .legend-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
+      flex-shrink: 0;
+    }
+
+    /* Reference Specimens */
+    .two-col {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+      gap: var(--space-md);
+    }
+    .specimen-note {
+      margin: -8px 0 var(--space-md);
+      font-size: var(--text-xs);
+      color: var(--color-muted-foreground);
+    }
+    .fields-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+      gap: var(--space-md);
+      margin-bottom: var(--space-md);
+    }
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-sm);
+      margin-bottom: var(--space-md);
+    }
+    .alert-error {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      padding: 12px 14px;
+      border-radius: var(--radius-md);
+      background: var(--color-expense-subtle);
+      color: var(--color-expense);
+      border: 1px solid var(--color-expense);
+      font-size: var(--text-sm);
+      font-weight: 500;
+      margin-bottom: var(--space-md);
+    }
+    .alert-error-body {
+      display: flex;
+      align-items: flex-start;
+      gap: var(--space-sm);
+    }
+    .empty-state {
+      text-align: center;
+      padding: var(--space-lg) var(--space-md);
+      border: 1px dashed var(--color-border);
+      border-radius: var(--radius-md);
+      color: var(--color-muted-foreground);
+    }
+    .empty-state p { margin: var(--space-sm) 0 var(--space-md); font-size: var(--text-sm); }
+    .skeleton-stack { display: flex; flex-direction: column; gap: 8px; margin-top: var(--space-md); }
+    .skeleton-bar {
+      height: 12px;
+      border-radius: var(--radius-sm);
+      background: var(--color-muted);
+      animation: pulse 1.6s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.45; }
+    }
+
+    /* Grouped Color Tokens */
+    .swatch-group + .swatch-group { margin-top: var(--space-lg); }
+    .swatch-group-title {
+      font-size: var(--text-xs);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--color-muted-foreground);
+      margin: 0 0 10px;
+    }
+    .grid-swatches {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 168px), 1fr));
+      gap: 12px;
+    }
+    .swatch {
+      background: var(--color-card);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+    }
+    .swatch-color { height: 42px; border-bottom: 1px solid var(--color-border); }
+    .swatch-meta { padding: 10px 12px; }
+    .swatch-name { font-size: var(--text-sm); font-weight: 600; }
+    .swatch-var,
+    .swatch-hex {
+      font-family: var(--font-mono);
+      font-size: var(--text-xs);
+      color: var(--color-muted-foreground);
+      margin-top: 2px;
+      word-break: break-word;
+    }
+
+    /* Accessible CSS Disclosure */
+    .code-box {
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-md);
+      background: var(--color-card);
+      overflow: hidden;
+    }
+    .code-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      padding: 10px 14px;
+    }
+    .code-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-sm);
+      border: 0;
+      background: transparent;
+      color: var(--color-foreground);
+      font-family: inherit;
+      font-size: var(--text-base);
+      font-weight: 600;
+      padding: 6px 4px;
+      cursor: pointer;
+      border-radius: var(--radius-sm);
+    }
+    .code-toggle:focus-visible { outline: 2px solid var(--color-ring); outline-offset: 2px; }
+    .code-toggle[aria-expanded="true"] .chevron-icon { transform: rotate(180deg); }
+    .chevron-icon { transition: transform 180ms ease; }
+    .code-panel[hidden] { display: none; }
+    pre {
+      margin: 0;
+      padding: var(--space-md);
+      border-top: 1px solid var(--color-border);
+      background: var(--color-card);
+      color: var(--color-foreground);
+      font-family: var(--font-mono);
+      font-size: var(--text-xs);
+      line-height: 1.6;
+      overflow-x: auto;
+      max-height: 360px;
+    }
+
+    /* Modals & Undo Toast */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.6);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: var(--space-md);
+      z-index: 50;
+    }
+    .modal-overlay[hidden] { display: none; }
+    .modal {
+      background: var(--color-card);
+      color: var(--color-card-foreground);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-xl);
+      padding: 24px;
+      box-shadow: var(--shadow-xl);
+      max-width: 480px;
+      width: 100%;
+      max-height: 92vh;
+      overflow-y: auto;
+    }
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      margin-bottom: var(--space-md);
+    }
+    .modal-header h3 {
+      margin: 0;
+      font-size: var(--text-lg);
+      color: var(--color-foreground);
+    }
+    .modal-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .modal-field { margin-bottom: 14px; }
+    .modal-field[hidden],
+    .modal-grid[hidden] { display: none; }
+    .modal-actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: var(--space-sm);
+      margin-top: var(--space-lg);
+    }
+    .modal-actions .btn-modal-delete { margin-right: auto; }
+    .dirty-guard {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      margin-top: var(--space-md);
+      padding: 10px 12px;
+      border-radius: var(--radius-md);
+      background: var(--color-warning-subtle);
+      color: var(--color-warning);
+      border: 1px solid var(--color-warning);
+      font-size: var(--text-xs);
+      font-weight: 600;
+    }
+    .dirty-guard[hidden] { display: none; }
+    .dirty-guard-actions {
+      display: inline-flex;
+      gap: var(--space-xs);
+    }
+    .delete-list {
+      margin: 12px 0 0;
+      padding: 10px 12px;
+      list-style: none;
+      border-radius: var(--radius-md);
+      background: var(--color-muted);
+      font-size: var(--text-sm);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .delete-list li {
+      display: flex;
+      justify-content: space-between;
+      gap: var(--space-sm);
+    }
+    .shortcut-list {
+      display: grid;
+      gap: var(--space-sm);
+      margin: var(--space-md) 0;
+    }
+    .shortcut-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: var(--text-sm);
+    }
+    kbd {
+      font-family: var(--font-mono);
+      font-size: var(--text-xs);
+      padding: 2px 8px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--color-input-border);
+      background: var(--color-muted);
+    }
+
+    .toast-stack {
+      position: fixed;
+      right: 24px;
+      bottom: 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: var(--space-sm);
+      z-index: 60;
+      pointer-events: none;
+    }
+    .toast {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      padding: 12px 14px;
+      border-radius: var(--radius-md);
+      background: var(--color-primary);
+      color: var(--color-on-primary);
+      box-shadow: var(--shadow-lg);
+      font-size: var(--text-sm);
+      font-weight: 500;
+      min-width: 260px;
+      max-width: 420px;
+    }
+    .toast[hidden] { display: none; }
+    .toast-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .toast-undo,
+    .toast-dismiss {
+      border: 1px solid currentColor;
+      background: transparent;
+      color: inherit;
+      padding: 5px 10px;
+      border-radius: var(--radius-sm);
+      font-family: inherit;
+      font-size: var(--text-xs);
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: opacity 160ms ease;
+    }
+    .toast-dismiss { border-color: transparent; padding: 6px; display: inline-flex; align-items: center; justify-content: center; }
+    .toast-undo:hover,
+    .toast-dismiss:hover { opacity: 0.85; }
+    .toast-undo:focus-visible,
+    .toast-dismiss:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+
+    /* Mobile Thumb-Zone FAB & Contextual Selection Bar */
+    .mobile-cta-bar,
+    .mobile-add-fab {
+      display: none;
+    }
+
+    /* Mobile Drawer Backdrop */
+    .drawer-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.5);
+      z-index: 35;
+    }
+    .drawer-backdrop.is-open { display: block; }
+
+    /* Responsive Tablet & Mobile */
+    @media (max-width: 960px) {
+      .app-shell { grid-template-columns: 1fr; }
+      .sidebar {
+        position: fixed;
+        inset: 0 auto 0 0;
+        width: 268px;
+        height: 100vh;
+        overflow-y: auto;
+        z-index: 40;
+        transform: translateX(-100%);
+        transition: transform 200ms ease;
       }
-      .btn:hover, .btn.is-hover { transform: none; }
+      .sidebar-inner { position: static; }
+      .sidebar.is-open { transform: translateX(0); }
+      .btn.mobile-menu-btn,
+      .btn.drawer-close-btn { display: inline-flex; }
+      .shell-main { padding: var(--space-md) var(--space-md) var(--space-2xl); }
+      .topbar { gap: var(--space-sm); margin-bottom: var(--space-md); }
+    }
+
+    /* Mobile Stacked Transaction Rows (< 640px) + Contextual Selection Bar */
+    @media (max-width: 639px) {
+      html { scroll-padding-bottom: 84px; }
+      .shell-main { padding-bottom: var(--space-2xl); }
+      .topbar-actions {
+        width: 100%;
+        justify-content: flex-start;
+      }
+      .topbar-actions .btn {
+        padding: 8px 12px;
+        font-size: var(--text-sm);
+      }
+      .topbar-primary-cta {
+        margin-right: auto;
+      }
+      .mobile-add-fab {
+        position: fixed;
+        right: 16px;
+        bottom: calc(16px + env(safe-area-inset-bottom));
+        z-index: 30;
+        display: inline-flex;
+        border-radius: var(--radius-full);
+        padding: 11px 16px;
+        box-shadow: var(--shadow-lg);
+      }
+      .mobile-add-fab[hidden] { display: none; }
+      .mobile-cta-bar {
+        position: fixed;
+        inset: auto 0 0 0;
+        z-index: 30;
+        display: flex;
+        align-items: center;
+        gap: var(--space-sm);
+        padding: 10px var(--space-md) calc(10px + env(safe-area-inset-bottom));
+        background: var(--color-card);
+        border-top: 1px solid var(--color-border);
+        box-shadow: var(--shadow-md);
+      }
+      .mobile-cta-bar[hidden] { display: none; }
+      .mobile-sel-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--space-sm);
+        width: 100%;
+      }
+      .mobile-sel-bar[hidden] { display: none; }
+      .mobile-sel-count {
+        font-size: var(--text-sm);
+        font-weight: 600;
+        color: var(--color-foreground);
+        margin-right: auto;
+      }
+      .filter-group {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: var(--space-sm);
+        width: 100%;
+      }
+      .search-wrap { grid-column: 1 / -1; max-width: 100%; min-width: 0; }
+      .select { width: 100%; min-width: 0; }
+      .active-filter-chip,
+      #clearFiltersBtn { grid-column: 1 / -1; justify-self: start; }
+      .action-group { width: 100%; justify-content: flex-end; }
+      .sort-prefix { display: inline; }
+      .modal-grid { grid-template-columns: 1fr; }
+      .toast-stack {
+        left: var(--space-md);
+        right: var(--space-md);
+        bottom: 76px;
+        align-items: stretch;
+      }
+      .toast {
+        min-width: 0;
+        max-width: none;
+      }
+
+      .table-wrap { overflow-x: visible; }
+      table, thead, tbody, tr, th, td { display: block; }
+      tr[hidden] { display: none !important; }
+      thead {
+        background: var(--color-muted);
+        border-bottom: 1px solid var(--color-border);
+      }
+      thead tr {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 4px 10px;
+      }
+      thead th {
+        border: 0;
+        padding: 4px;
+        background: transparent;
+      }
+      thead th.check-cell { margin-right: auto; }
+      thead th.col-hide-mobile { display: none; }
+
+      tbody tr.tx-row {
+        display: grid;
+        grid-template-columns: 44px minmax(0, 1fr) auto;
+        grid-template-areas:
+          "check desc amount"
+          "check cat date"
+          "check acct acct";
+        align-items: center;
+        column-gap: 8px;
+        row-gap: 4px;
+        padding: 12px 12px 12px 6px;
+        border-bottom: 1px solid var(--color-border);
+      }
+      tbody tr.tx-row:last-of-type { border-bottom: none; }
+      tbody tr.tx-row td { border: 0; padding: 0; }
+      tbody tr.tx-row td.check-cell { grid-area: check; width: 44px; }
+      tbody tr.tx-row td.desc-cell { grid-area: desc; min-width: 0; max-width: none; }
+      tbody tr.tx-row td.num { grid-area: amount; text-align: right; font-size: var(--text-base); }
+      tbody tr.tx-row td.cat-cell { grid-area: cat; }
+      tbody tr.tx-row td.date-cell { grid-area: date; text-align: right; font-size: var(--text-xs); }
+      tbody tr.tx-row td.acct-cell { grid-area: acct; font-size: var(--text-xs); color: var(--color-muted-foreground); }
+    }
+
+    @media (pointer: coarse), (max-width: 767px) {
+      .input,
+      .select {
+        font-size: 16px;
+      }
+      .btn,
+      .nav-item,
+      .clear-btn,
+      .check-hit,
+      .select,
+      .sort-btn,
+      .toast-undo,
+      .toast-dismiss,
+      .active-filter-chip,
+      .ref-toggle-btn {
+        min-height: 44px;
+        min-width: 44px;
+      }
+      .row-check {
+        width: 18px;
+        height: 18px;
+      }
+    }
+
+    .sort-prefix { display: none; }
+    @media (hover: none), (max-width: 767px) {
+      .desc-edit-icon { opacity: 0.55; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .skeleton-bar { animation: none; }
+      body,
+      .btn,
+      .input,
+      .select,
+      .card,
+      .nav-item,
+      .toast-undo,
+      .toast-dismiss,
+      .sidebar,
+      .chevron-icon,
+      .progress-fill {
+        transition-property: background-color, border-color, color, opacity;
+        transition-duration: 120ms;
+      }
+      .btn-primary:hover:not(:disabled),
+      .btn:active:not(:disabled) {
+        transform: none;
+      }
     }
   </style>
 </head>
 <body>
-  <header>
-    <p class="eyebrow">Design system preview</p>
-    <h1 dir="auto">Personal Finance Manager</h1>
-    <p>Minimalism &amp; Swiss Style · Banking/Traditional Finance</p>
-  </header>
-  <main>
-    <section aria-labelledby="palette-heading">
-      <h2 id="palette-heading">Palette</h2>
-      <p class="notes">Trust navy + premium gold [Accent adjusted from #CA8A04]</p>
-      <ul class="swatches">
-        <li class="swatch"><div class="swatch-chip" style="background:#0F172A" aria-hidden="true"></div><div class="swatch-meta"><p class="swatch-role">Primary</p><p><code dir="ltr" style="unicode-bidi:isolate">#0F172A</code> <code dir="ltr" style="unicode-bidi:isolate">--color-primary</code></p><p class="swatch-contrast">vs On Primary <code dir="ltr" style="unicode-bidi:isolate">#FFFFFF</code>: <span dir="ltr" style="unicode-bidi:isolate">17.85:1</span> <span class="badge badge-aaa" dir="ltr" style="unicode-bidi:isolate">AAA</span></p></div></li><li class="swatch"><div class="swatch-chip" style="background:#FFFFFF" aria-hidden="true"></div><div class="swatch-meta"><p class="swatch-role">On Primary</p><p><code dir="ltr" style="unicode-bidi:isolate">#FFFFFF</code> <code dir="ltr" style="unicode-bidi:isolate">--color-on-primary</code></p><p class="swatch-contrast">vs Primary <code dir="ltr" style="unicode-bidi:isolate">#0F172A</code>: <span dir="ltr" style="unicode-bidi:isolate">17.85:1</span> <span class="badge badge-aaa" dir="ltr" style="unicode-bidi:isolate">AAA</span></p></div></li><li class="swatch"><div class="swatch-chip" style="background:#1E3A8A" aria-hidden="true"></div><div class="swatch-meta"><p class="swatch-role">Secondary</p><p><code dir="ltr" style="unicode-bidi:isolate">#1E3A8A</code> <code dir="ltr" style="unicode-bidi:isolate">--color-secondary</code></p><p class="swatch-contrast">vs On Secondary <code dir="ltr" style="unicode-bidi:isolate">#FFFFFF</code>: <span dir="ltr" style="unicode-bidi:isolate">10.36:1</span> <span class="badge badge-aaa" dir="ltr" style="unicode-bidi:isolate">AAA</span></p></div></li><li class="swatch"><div class="swatch-chip" style="background:#FFFFFF" aria-hidden="true"></div><div class="swatch-meta"><p class="swatch-role">On Secondary</p><p><code dir="ltr" style="unicode-bidi:isolate">#FFFFFF</code> <code dir="ltr" style="unicode-bidi:isolate">--color-on-secondary</code></p><p class="swatch-contrast">vs Secondary <code dir="ltr" style="unicode-bidi:isolate">#1E3A8A</code>: <span dir="ltr" style="unicode-bidi:isolate">10.36:1</span> <span class="badge badge-aaa" dir="ltr" style="unicode-bidi:isolate">AAA</span></p></div></li><li class="swatch"><div class="swatch-chip" style="background:#A16207" aria-hidden="true"></div><div class="swatch-meta"><p class="swatch-role">Accent/CTA</p><p><code dir="ltr" style="unicode-bidi:isolate">#A16207</code> <code dir="ltr" style="unicode-bidi:isolate">--color-accent</code></p><p class="swatch-contrast">vs On Accent/CTA <code dir="ltr" style="unicode-bidi:isolate">#FFFFFF</code>: <span dir="ltr" style="unicode-bidi:isolate">4.92:1</span> <span class="badge badge-aa" dir="ltr" style="unicode-bidi:isolate">AA</span></p></div></li><li class="swatch"><div class="swatch-chip" style="background:#FFFFFF" aria-hidden="true"></div><div class="swatch-meta"><p class="swatch-role">On Accent/CTA</p><p><code dir="ltr" style="unicode-bidi:isolate">#FFFFFF</code> <code dir="ltr" style="unicode-bidi:isolate">--color-on-accent</code></p><p class="swatch-contrast">vs Accent/CTA <code dir="ltr" style="unicode-bidi:isolate">#A16207</code>: <span dir="ltr" style="unicode-bidi:isolate">4.92:1</span> <span class="badge badge-aa" dir="ltr" style="unicode-bidi:isolate">AA</span></p></div></li><li class="swatch"><div class="swatch-chip" style="background:#F8FAFC" aria-hidden="true"></div><div class="swatch-meta"><p class="swatch-role">Background</p><p><code dir="ltr" style="unicode-bidi:isolate">#F8FAFC</code> <code dir="ltr" style="unicode-bidi:isolate">--color-background</code></p><p class="swatch-contrast">vs Foreground <code dir="ltr" style="unicode-bidi:isolate">#020617</code>: <span dir="ltr" style="unicode-bidi:isolate">19.28:1</span> <span class="badge badge-aaa" dir="ltr" style="unicode-bidi:isolate">AAA</span></p></div></li><li class="swatch"><div class="swatch-chip" style="background:#020617" aria-hidden="true"></div><div class="swatch-meta"><p class="swatch-role">Foreground</p><p><code dir="ltr" style="unicode-bidi:isolate">#020617</code> <code dir="ltr" style="unicode-bidi:isolate">--color-foreground</code></p><p class="swatch-contrast">vs Background <code dir="ltr" style="unicode-bidi:isolate">#F8FAFC</code>: <span dir="ltr" style="unicode-bidi:isolate">19.28:1</span> <span class="badge badge-aaa" dir="ltr" style="unicode-bidi:isolate">AAA</span></p></div></li><li class="swatch"><div class="swatch-chip" style="background:#FFFFFF" aria-hidden="true"></div><div class="swatch-meta"><p class="swatch-role">Card</p><p><code dir="ltr" style="unicode-bidi:isolate">#FFFFFF</code> <code dir="ltr" style="unicode-bidi:isolate">--color-card</code></p><p class="swatch-contrast">vs Card Foreground <code dir="ltr" style="unicode-bidi:isolate">#020617</code>: <span dir="ltr" style="unicode-bidi:isolate">20.17:1</span> <span class="badge badge-aaa" dir="ltr" style="unicode-bidi:isolate">AAA</span></p></div></li><li class="swatch"><div class="swatch-chip" style="background:#020617" aria-hidden="true"></div><div class="swatch-meta"><p class="swatch-role">Card Foreground</p><p><code dir="ltr" style="unicode-bidi:isolate">#020617</code> <code dir="ltr" style="unicode-bidi:isolate">--color-card-foreground</code></p><p class="swatch-contrast">vs Card <code dir="ltr" style="unicode-bidi:isolate">#FFFFFF</code>: <span dir="ltr" style="unicode-bidi:isolate">20.17:1</span> <span class="badge badge-aaa" dir="ltr" style="unicode-bidi:isolate">AAA</span></p></div></li><li class="swatch"><div class="swatch-chip" style="background:#E8ECF1" aria-hidden="true"></div><div class="swatch-meta"><p class="swatch-role">Muted</p><p><code dir="ltr" style="unicode-bidi:isolate">#E8ECF1</code> <code dir="ltr" style="unicode-bidi:isolate">--color-muted</code></p><p class="swatch-contrast">vs Muted Foreground <code dir="ltr" style="unicode-bidi:isolate">#475569</code>: <span dir="ltr" style="unicode-bidi:isolate">6.39:1</span> <span class="badge badge-aa" dir="ltr" style="unicode-bidi:isolate">AA</span></p></div></li><li class="swatch"><div class="swatch-chip" style="background:#475569" aria-hidden="true"></div><div class="swatch-meta"><p class="swatch-role">Muted Foreground</p><p><code dir="ltr" style="unicode-bidi:isolate">#475569</code> <code dir="ltr" style="unicode-bidi:isolate">--color-muted-foreground</code></p><p class="swatch-contrast">vs Muted <code dir="ltr" style="unicode-bidi:isolate">#E8ECF1</code>: <span dir="ltr" style="unicode-bidi:isolate">6.39:1</span> <span class="badge badge-aa" dir="ltr" style="unicode-bidi:isolate">AA</span></p></div></li><li class="swatch"><div class="swatch-chip" style="background:#E2E8F0" aria-hidden="true"></div><div class="swatch-meta"><p class="swatch-role">Border</p><p><code dir="ltr" style="unicode-bidi:isolate">#E2E8F0</code> <code dir="ltr" style="unicode-bidi:isolate">--color-border</code></p></div></li><li class="swatch"><div class="swatch-chip" style="background:#DC2626" aria-hidden="true"></div><div class="swatch-meta"><p class="swatch-role">Destructive</p><p><code dir="ltr" style="unicode-bidi:isolate">#DC2626</code> <code dir="ltr" style="unicode-bidi:isolate">--color-destructive</code></p><p class="swatch-contrast">vs On Destructive <code dir="ltr" style="unicode-bidi:isolate">#FFFFFF</code>: <span dir="ltr" style="unicode-bidi:isolate">4.83:1</span> <span class="badge badge-aa" dir="ltr" style="unicode-bidi:isolate">AA</span></p></div></li><li class="swatch"><div class="swatch-chip" style="background:#FFFFFF" aria-hidden="true"></div><div class="swatch-meta"><p class="swatch-role">On Destructive</p><p><code dir="ltr" style="unicode-bidi:isolate">#FFFFFF</code> <code dir="ltr" style="unicode-bidi:isolate">--color-on-destructive</code></p><p class="swatch-contrast">vs Destructive <code dir="ltr" style="unicode-bidi:isolate">#DC2626</code>: <span dir="ltr" style="unicode-bidi:isolate">4.83:1</span> <span class="badge badge-aa" dir="ltr" style="unicode-bidi:isolate">AA</span></p></div></li><li class="swatch"><div class="swatch-chip" style="background:#0F172A" aria-hidden="true"></div><div class="swatch-meta"><p class="swatch-role">Ring</p><p><code dir="ltr" style="unicode-bidi:isolate">#0F172A</code> <code dir="ltr" style="unicode-bidi:isolate">--color-ring</code></p></div></li>
-      </ul>
-    </section>
-    <section aria-labelledby="type-heading">
-      <h2 id="type-heading">Typography</h2>
-      <p class="help">Heading: IBM Plex Sans · Body: IBM Plex Sans</p>
-      <div class="type-scale">
-        <p class="specimen-heading" style="font-size:2.5rem">Display · IBM Plex Sans</p>
-        <h3>Heading 2 · IBM Plex Sans</h3>
-        <p>Body copy in IBM Plex Sans. The generated pairing is shown at a readable scale so you can judge hierarchy, weight, and line length before building components. Pack my box with five dozen liquor jugs.</p>
-      </div>
-    </section>
-    <section aria-labelledby="buttons-heading">
-      <h2 id="buttons-heading">Buttons</h2>
-      <p class="state-label">Default</p>
-      <div class="btn-row">
-        <button class="btn btn-primary" type="button">Primary</button>
-        <button class="btn btn-secondary" type="button">Secondary</button>
-        <button class="btn btn-accent" type="button">Accent</button>
-        <button class="btn btn-destructive" type="button">Destructive</button>
-      </div>
-      <p class="state-label">Hover</p>
-      <div class="btn-row">
-        <button class="btn btn-primary is-hover" type="button">Primary</button>
-        <button class="btn btn-secondary is-hover" type="button">Secondary</button>
-        <button class="btn btn-accent is-hover" type="button">Accent</button>
-        <button class="btn btn-destructive is-hover" type="button">Destructive</button>
-      </div>
-      <p class="state-label">Focus-visible</p>
-      <div class="btn-row">
-        <button class="btn btn-primary is-focus" type="button">Primary</button>
-        <button class="btn btn-secondary is-focus" type="button">Secondary</button>
-        <button class="btn btn-accent is-focus" type="button">Accent</button>
-        <button class="btn btn-destructive is-focus" type="button">Destructive</button>
-      </div>
-      <p class="state-label">Disabled</p>
-      <div class="btn-row">
-        <button class="btn btn-primary" type="button" disabled>Primary</button>
-        <button class="btn btn-secondary" type="button" disabled>Secondary</button>
-        <button class="btn btn-accent" type="button" disabled>Accent</button>
-        <button class="btn btn-destructive" type="button" disabled>Destructive</button>
-      </div>
-    </section>
-    <section aria-labelledby="card-heading">
-      <h2 id="card-heading">Card</h2>
-      <article class="preview-card">
-        <h3 dir="auto">Personal Finance Manager</h3>
-        <p>A sample card using the generated card surface, border, and type pairing.</p>
-        <button class="btn btn-primary" type="button">Continue</button>
-      </article>
-    </section>
-    <section aria-labelledby="form-heading">
-      <h2 id="form-heading">Form</h2>
-      <form>
-        <div class="field">
-          <label for="preview-email">Email</label>
-          <input id="preview-email" name="email" type="email" autocomplete="email" aria-describedby="preview-email-help">
-          <p id="preview-email-help" class="help">Use your work address.</p>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <div id="drawerBackdrop" class="drawer-backdrop"></div>
+
+  <div id="appShell" class="app-shell">
+    <aside id="sidebar" class="sidebar" aria-label="Primary navigation">
+      <div class="sidebar-inner">
+        <div class="sidebar-top">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg>
+          </span>
+          <div>
+            <div class="brand-name">Finance Manager</div>
+            <div class="brand-sub">Personal Ledger</div>
+          </div>
         </div>
-        <div class="field">
-          <label for="preview-name">Display name</label>
-          <input id="preview-name" name="name" type="text" value="Not a valid value" aria-invalid="true" aria-describedby="preview-name-error">
-          <p id="preview-name-error" class="error">Enter a display name of at least two characters.</p>
+        <button id="closeMenuBtn" class="btn btn-secondary btn-icon drawer-close-btn" type="button" aria-label="Close navigation menu">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+
+      <nav aria-label="Live workspace sections">
+        <p class="nav-group-label">Live Workspace</p>
+        <div class="nav-list">
+          <button class="nav-item is-active" type="button" data-view="workspace" data-target="overview" aria-current="location">Overview</button>
+          <button class="nav-item" type="button" data-view="workspace" data-target="transactions">Transactions</button>
+          <button class="nav-item" type="button" data-view="workspace" data-target="budgets">Monthly Budgets</button>
+        </div>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button id="refToggleBtn" class="ref-toggle-btn" type="button" aria-pressed="false">
+          <span>Design Reference</span>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+        </button>
+      </div>
+      </div>
+    </aside>
+
+    <div id="shellMain" class="shell-main">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="menuBtn" class="btn btn-secondary btn-icon mobile-menu-btn" type="button" aria-label="Open navigation menu" aria-expanded="false" aria-controls="sidebar">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="18" y2="18"/></svg>
+          </button>
+          <div class="title-group">
+            <h1 id="pageTitle">December 2026 Ledger</h1>
+            <p id="pageSubtitle">Personal Finance Manager · USD · Reconciled live</p>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <button id="addTxBtn" class="btn btn-primary topbar-primary-cta" type="button">+ Add Transaction <kbd class="kbd-hint">N</kbd></button>
+          <button id="helpBtn" class="btn btn-secondary" type="button" aria-label="Help, shortcuts, and accounting notes">Help <kbd class="kbd-hint">?</kbd></button>
+          <button id="themeToggle" class="btn btn-secondary" type="button" aria-pressed="false" aria-label="Switch to dark mode">
+            <svg id="themeIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+            </svg>
+            <span id="themeLabel">Dark Mode</span>
+          </button>
+        </div>
+      </header>
+
+      <main id="main-content">
+        <div id="liveStatus" class="sr-only" aria-live="polite"></div>
+
+        <!-- VIEW 1: LIVE WORKSPACE -->
+        <div id="panelWorkspace" class="view-panel" aria-label="Live Workspace">
+          <!-- 1. Overview KPI Strip + Live Account Balances -->
+          <section id="overview">
+            <div class="section-head">
+              <h2>December Overview</h2>
+              <span class="section-meta">Opening balance $139,538.00 · All totals reconcile with transactions &amp; budgets</span>
+            </div>
+            <div class="kpi-grid">
+              <div class="card kpi-card kpi-card-primary">
+                <div class="kpi-label">Net Worth</div>
+                <div id="kpiNetWorth" class="kpi-value mono-num">$142,850.00</div>
+                <div class="kpi-meta-row">
+                  <span id="kpiNetDelta" class="badge badge-income">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>
+                    +2.4% this month
+                  </span>
+                  <span id="kpiCashflow" class="kpi-cashflow mono-num">Net Cashflow +$3,312.00</span>
+                </div>
+              </div>
+              <div class="card kpi-card">
+                <div class="kpi-label">December Income</div>
+                <div id="kpiIncome" class="kpi-value mono-num">+$5,400.00</div>
+                <div class="kpi-meta-row">
+                  <span id="kpiIncomeBadge" class="badge badge-income">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>
+                    1 income entry
+                  </span>
+                </div>
+              </div>
+              <div class="card kpi-card">
+                <div class="kpi-label">December Expenses</div>
+                <div id="kpiExpenses" class="kpi-value mono-num">-$2,088.00</div>
+                <div class="kpi-meta-row">
+                  <span id="kpiBudgetBadge" class="badge badge-warning">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+                    82% of $2,550.00 budget
+                  </span>
+                </div>
+              </div>
+            </div>
+            <div id="accountsStrip" class="accounts-strip" aria-label="Account balances">
+              <button class="card card-interactive account-card" type="button" data-account-filter="Chase Checking" aria-label="Filter transactions by Chase Checking">
+                <div>
+                  <div class="account-name">Chase Checking</div>
+                  <div class="account-type">Primary Checking</div>
+                </div>
+                <div id="acctBalChecking" class="account-balance mono-num">$16,650.00</div>
+              </button>
+              <button class="card card-interactive account-card" type="button" data-account-filter="Ally Savings" aria-label="Filter transactions by Ally Savings">
+                <div>
+                  <div class="account-name">Ally Savings</div>
+                  <div class="account-type">High-Yield Savings</div>
+                </div>
+                <div id="acctBalSavings" class="account-balance mono-num">$126,200.00</div>
+              </button>
+            </div>
+          </section>
+
+          <!-- 2. Filterable, Sortable & Editable Transactions Table -->
+          <section id="transactions">
+            <div class="section-head">
+              <h2>Recent Transactions</h2>
+              <span id="txCountMeta" class="section-meta">6 transactions shown · Click or tap any row to edit</span>
+            </div>
+
+            <div class="tx-toolbar">
+              <div class="filter-group">
+                <div class="search-wrap">
+                  <label class="sr-only" for="searchInput">Search transactions</label>
+                  <input id="searchInput" class="input" type="text" value="" placeholder="Search transactions..." />
+                  <kbd id="searchKbdHint" class="kbd-hint search-kbd" aria-hidden="true">/</kbd>
+                  <button id="clearSearchBtn" class="clear-btn" type="button" aria-label="Clear search query" hidden>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                  </button>
+                </div>
+                <select id="filterKind" class="select" aria-label="Filter by transaction type">
+                  <option value="all">All Types</option>
+                  <option value="income">Income</option>
+                  <option value="expense">Expenses</option>
+                  <option value="transfer">Transfers</option>
+                </select>
+                <select id="filterCategory" class="select" aria-label="Filter by category" hidden>
+                  <option value="all">All Categories</option>
+                </select>
+                <select id="filterAccount" class="select" aria-label="Filter by account">
+                  <option value="all">All Accounts</option>
+                  <option value="Chase Checking">Chase Checking</option>
+                  <option value="Ally Savings">Ally Savings</option>
+                </select>
+                <select id="filterDateRange" class="select" aria-label="Filter by date range">
+                  <option value="all">All Dec 2026</option>
+                  <option value="recent">Dec 04–05</option>
+                  <option value="earlier">Dec 01–03</option>
+                </select>
+                <button id="activeFilterChip" class="active-filter-chip" type="button" hidden></button>
+                <button id="clearFiltersBtn" class="btn btn-secondary" type="button" hidden>Clear Filters</button>
+              </div>
+              <div class="action-group">
+                <button id="deleteSelectedBtn" class="btn btn-destructive" type="button" hidden>Delete Selected</button>
+                <button id="exportCsvBtn" class="btn btn-secondary" type="button">Export CSV</button>
+              </div>
+            </div>
+
+            <div class="table-wrap">
+              <table>
+                <caption class="sr-only">Recent December 2026 transactions</caption>
+                <thead>
+                  <tr>
+                    <th class="check-cell" scope="col">
+                      <label class="check-hit">
+                        <input id="selectAllRows" class="row-check" type="checkbox" aria-label="Select all visible transactions" />
+                      </label>
+                    </th>
+                    <th id="thDate" scope="col" aria-sort="descending">
+                      <button id="sortDateBtn" class="sort-btn" type="button">
+                        <span class="sort-prefix">Sort: </span>Date
+                        <svg id="sortDateIcon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                      </button>
+                    </th>
+                    <th class="col-hide-mobile" scope="col">Description</th>
+                    <th class="col-hide-mobile" scope="col">Category</th>
+                    <th class="col-hide-mobile" scope="col">Account</th>
+                    <th id="thAmount" class="num" scope="col" aria-sort="none">
+                      <button id="sortAmountBtn" class="sort-btn" type="button">
+                        <span class="sort-prefix">Sort: </span>Amount
+                        <svg id="sortAmountIcon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg>
+                      </button>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody id="txBody">
+                  <tr class="tx-row" data-type="Salary" data-kind="income" data-accounts="Chase Checking" data-date="2026-12-05" data-cents="540000">
+                    <td class="check-cell"><label class="check-hit"><input class="row-check tx-check" type="checkbox" aria-label="Select December Salary" /></label></td>
+                    <td class="date-cell">Dec 05, 2026</td>
+                    <td class="desc-cell"><button class="desc-btn" type="button" aria-label="Edit December Salary">December Salary</button></td>
+                    <td class="cat-cell">
+                      <span class="cat-tag cat-income">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>
+                        Salary
+                      </span>
+                    </td>
+                    <td class="acct-cell">Chase Checking</td>
+                    <td class="num income-text">+$5,400.00</td>
+                  </tr>
+                  <tr class="tx-row" data-type="Groceries" data-kind="expense" data-accounts="Chase Checking" data-date="2026-12-04" data-cents="-34000">
+                    <td class="check-cell"><label class="check-hit"><input class="row-check tx-check" type="checkbox" aria-label="Select Whole Foods Market" /></label></td>
+                    <td class="date-cell">Dec 04, 2026</td>
+                    <td class="desc-cell"><button class="desc-btn" type="button" aria-label="Edit Whole Foods Market">Whole Foods Market</button></td>
+                    <td class="cat-cell">
+                      <span class="cat-tag cat-expense">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 7 7 17"/><path d="M17 17H7V7"/></svg>
+                        Groceries
+                      </span>
+                    </td>
+                    <td class="acct-cell">Chase Checking</td>
+                    <td class="num expense-text">-$340.00</td>
+                  </tr>
+                  <tr class="tx-row" data-type="Transfer" data-kind="transfer" data-accounts="Chase Checking,Ally Savings" data-date="2026-12-03" data-cents="120000">
+                    <td class="check-cell"><label class="check-hit"><input class="row-check tx-check" type="checkbox" aria-label="Select Transfer to Savings" /></label></td>
+                    <td class="date-cell">Dec 03, 2026</td>
+                    <td class="desc-cell"><button class="desc-btn" type="button" aria-label="Edit Transfer to Savings">Transfer to Savings</button></td>
+                    <td class="cat-cell">
+                      <span class="cat-tag cat-transfer">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>
+                        Transfer
+                      </span>
+                    </td>
+                    <td class="acct-cell">Chase Checking &rarr; Ally Savings</td>
+                    <td class="num transfer-text">$1,200.00</td>
+                  </tr>
+                  <tr class="tx-row" data-type="Dining" data-kind="expense" data-accounts="Chase Checking" data-date="2026-12-02" data-cents="-84000">
+                    <td class="check-cell"><label class="check-hit"><input class="row-check tx-check" type="checkbox" aria-label="Select Bistro &amp; Coffee" /></label></td>
+                    <td class="date-cell">Dec 02, 2026</td>
+                    <td class="desc-cell"><button class="desc-btn" type="button" aria-label="Edit Bistro &amp; Coffee">Bistro &amp; Coffee</button></td>
+                    <td class="cat-cell">
+                      <span class="cat-tag cat-expense">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 7 7 17"/><path d="M17 17H7V7"/></svg>
+                        Dining
+                      </span>
+                    </td>
+                    <td class="acct-cell">Chase Checking</td>
+                    <td class="num expense-text">-$840.00</td>
+                  </tr>
+                  <tr class="tx-row" data-type="Transport" data-kind="expense" data-accounts="Chase Checking" data-date="2026-12-01" data-cents="-26000">
+                    <td class="check-cell"><label class="check-hit"><input class="row-check tx-check" type="checkbox" aria-label="Select Metro &amp; Uber" /></label></td>
+                    <td class="date-cell">Dec 01, 2026</td>
+                    <td class="desc-cell"><button class="desc-btn" type="button" aria-label="Edit Metro &amp; Uber">Metro &amp; Uber</button></td>
+                    <td class="cat-cell">
+                      <span class="cat-tag cat-expense">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 7 7 17"/><path d="M17 17H7V7"/></svg>
+                        Transport
+                      </span>
+                    </td>
+                    <td class="acct-cell">Chase Checking</td>
+                    <td class="num expense-text">-$260.00</td>
+                  </tr>
+                  <tr class="tx-row" data-type="Shopping" data-kind="expense" data-accounts="Chase Checking" data-date="2026-12-01" data-cents="-64800">
+                    <td class="check-cell"><label class="check-hit"><input class="row-check tx-check" type="checkbox" aria-label="Select Winter Coat &amp; Gear" /></label></td>
+                    <td class="date-cell">Dec 01, 2026</td>
+                    <td class="desc-cell"><button class="desc-btn" type="button" aria-label="Edit Winter Coat &amp; Gear">Winter Coat &amp; Gear</button></td>
+                    <td class="cat-cell">
+                      <span class="cat-tag cat-expense">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 7 7 17"/><path d="M17 17H7V7"/></svg>
+                        Shopping
+                      </span>
+                    </td>
+                    <td class="acct-cell">Chase Checking</td>
+                    <td class="num expense-text">-$648.00</td>
+                  </tr>
+                  <tr id="txEmptyRow" hidden>
+                    <td colspan="6" class="table-empty-cell">
+                      <p id="txEmptyText">No transactions match the current filters.</p>
+                      <button id="txEmptyActionBtn" class="btn btn-secondary" type="button">Clear Filters</button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <!-- 3. Live Monthly Budgets (Reconciled 1:1 with All Expense Categories) -->
+          <section id="budgets">
+            <div class="section-head">
+              <h2>Monthly Budgets</h2>
+              <span class="section-meta">Total limit $2,550.00 · On Track (&lt;80%), Near Limit (80–99%), Over Budget (≥100%)</span>
+            </div>
+            <div class="budget-grid" id="budgetGrid">
+              <button class="card card-interactive budget-card" type="button" data-budget-cat="Groceries" aria-label="Filter transactions by Groceries">
+                <div class="budget-top">
+                  <strong class="budget-title">Groceries (76%)</strong>
+                </div>
+                <span class="budget-amounts mono-num">$340.00 / $450.00</span>
+                <div class="budget-status-row">
+                  <span class="badge badge-income budget-badge">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></svg>
+                    On Track
+                  </span>
+                  <span class="budget-filter-cue" aria-hidden="true">&#x203A;</span>
+                </div>
+                <div class="progress-track" role="progressbar" aria-label="Groceries budget progress" aria-valuenow="76" aria-valuemin="0" aria-valuemax="100" aria-valuetext="76% on track ($340.00 of $450.00)">
+                  <div class="progress-fill fill-income" style="width: 76%;"></div>
+                </div>
+              </button>
+
+              <button class="card card-interactive budget-card" type="button" data-budget-cat="Transport" aria-label="Filter transactions by Transport">
+                <div class="budget-top">
+                  <strong class="budget-title">Transport (52%)</strong>
+                </div>
+                <span class="budget-amounts mono-num">$260.00 / $500.00</span>
+                <div class="budget-status-row">
+                  <span class="badge badge-income budget-badge">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></svg>
+                    On Track
+                  </span>
+                  <span class="budget-filter-cue" aria-hidden="true">&#x203A;</span>
+                </div>
+                <div class="progress-track" role="progressbar" aria-label="Transport budget progress" aria-valuenow="52" aria-valuemin="0" aria-valuemax="100" aria-valuetext="52% on track ($260.00 of $500.00)">
+                  <div class="progress-fill fill-income" style="width: 52%;"></div>
+                </div>
+              </button>
+
+              <button class="card card-interactive budget-card" type="button" data-budget-cat="Dining" aria-label="Filter transactions by Dining">
+                <div class="budget-top">
+                  <strong class="budget-title">Dining (84%)</strong>
+                </div>
+                <span class="budget-amounts mono-num">$840.00 / $1,000.00</span>
+                <div class="budget-status-row">
+                  <span class="badge badge-warning budget-badge">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+                    Near Limit
+                  </span>
+                  <span class="budget-filter-cue" aria-hidden="true">&#x203A;</span>
+                </div>
+                <div class="progress-track" role="progressbar" aria-label="Dining budget progress" aria-valuenow="84" aria-valuemin="0" aria-valuemax="100" aria-valuetext="84% near limit ($840.00 of $1,000.00)">
+                  <div class="progress-fill fill-warning" style="width: 84%;"></div>
+                </div>
+              </button>
+
+              <button class="card card-interactive budget-card" type="button" data-budget-cat="Shopping" aria-label="Filter transactions by Shopping">
+                <div class="budget-top">
+                  <strong class="budget-title">Shopping (108%)</strong>
+                </div>
+                <span class="budget-amounts mono-num">$648.00 / $600.00</span>
+                <div class="budget-status-row">
+                  <span class="badge badge-expense budget-badge">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg>
+                    Over Budget
+                  </span>
+                  <span class="budget-filter-cue" aria-hidden="true">&#x203A;</span>
+                </div>
+                <div class="progress-track" role="progressbar" aria-label="Shopping budget progress" aria-valuenow="100" aria-valuemin="0" aria-valuemax="100" aria-valuetext="108% over budget ($648.00 of $600.00)">
+                  <div class="progress-fill fill-expense" style="width: 100%;"></div>
+                </div>
+              </button>
+            </div>
+
+            <div class="card spending-mix-card" aria-label="Monthly spending mix">
+              <div class="spending-mix-head">
+                <span class="spending-mix-title">Spending Mix by Category</span>
+                <span id="spendingMixTotal" class="section-meta mono-num">$2,088.00 total expenses</span>
+              </div>
+              <svg id="spendingMixSvg" class="spending-mix-svg" viewBox="0 0 1000 14" preserveAspectRatio="none" role="img" aria-label="Spending distribution across Dining, Shopping, Groceries, and Transport"></svg>
+              <div id="spendingMixLegend" class="spending-mix-legend"></div>
+            </div>
+          </section>
+        </div>
+
+        <!-- VIEW 2: SYSTEM REFERENCE (Specimens, Color Tokens, CSS Variables) -->
+        <div id="panelReference" class="view-panel" aria-label="System Reference" hidden>
+          <nav class="ref-subnav" aria-label="Design reference sections">
+            <button id="backToLedgerBtn" class="btn btn-secondary btn-sm" type="button">&larr; Back to Ledger</button>
+            <button class="btn btn-secondary btn-sm ref-jump-btn" type="button" data-ref-target="specimens">UI Specimens</button>
+            <button class="btn btn-secondary btn-sm ref-jump-btn" type="button" data-ref-target="tokens">Color Tokens</button>
+            <button class="btn btn-secondary btn-sm ref-jump-btn" type="button" data-ref-target="css-export">CSS Variables</button>
+          </nav>
+          <section id="specimens">
+            <div class="section-head">
+              <h2>UI State &amp; Button Specimens</h2>
+              <span class="section-meta">Passive reference states (isolated from the live workspace)</span>
+            </div>
+            <div class="two-col">
+              <div class="card">
+                <h3>Buttons, Error Banner &amp; Input Validation</h3>
+                <p class="specimen-note">Interactive reference specimens (isolated from live ledger totals).</p>
+                <div id="specimenButtons" class="controls-row">
+                  <button class="btn btn-primary btn-sm" type="button" data-specimen="Primary">Primary</button>
+                  <button class="btn btn-navy btn-sm" type="button" data-specimen="Navy">Navy</button>
+                  <button class="btn btn-secondary btn-sm" type="button" data-specimen="Secondary">Secondary</button>
+                  <button class="btn btn-destructive btn-sm" type="button" data-specimen="Destructive">Destructive</button>
+                  <button class="btn btn-secondary btn-sm" type="button" disabled>Disabled</button>
+                </div>
+                <div class="alert-error" role="alert">
+                  <div class="alert-error-body">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg>
+                    <span>Could not sync Chase Checking.</span>
+                  </div>
+                  <button id="retrySyncBtn" class="btn btn-secondary btn-sm" type="button">Retry</button>
+                </div>
+                <div class="fields-grid">
+                  <div>
+                    <label class="field-label" for="amountErrorInput">Amount (Validation Sample)</label>
+                    <input id="amountErrorInput" class="input input-error" type="text" value="-500.00" aria-invalid="true" aria-describedby="amountErrorMsg" />
+                    <p id="amountErrorMsg" class="field-error">Amount must be greater than $0.00.</p>
+                  </div>
+                  <div>
+                    <label class="field-label" for="disabledInput">Default Account (Locked)</label>
+                    <input id="disabledInput" class="input" type="text" value="Chase Checking (USD)" disabled />
+                  </div>
+                </div>
+              </div>
+
+              <div class="card">
+                <h3>Empty &amp; Loading Specimens</h3>
+                <p class="specimen-note">Standard placeholder patterns for filtered tables and async loads.</p>
+                <div class="empty-state">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg>
+                  <p>No transactions match the current filter.</p>
+                  <button id="specimenClearBtn" class="btn btn-secondary btn-sm" type="button">Clear Filters</button>
+                </div>
+                <div class="skeleton-stack" aria-hidden="true">
+                  <div class="skeleton-bar" style="width: 65%;"></div>
+                  <div class="skeleton-bar" style="width: 90%;"></div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section id="tokens">
+            <div class="section-head">
+              <h2>Color Tokens</h2>
+              <span class="section-meta">Live computed values update automatically in Light &amp; Dark modes</span>
+            </div>
+
+            <div class="swatch-group">
+              <h3 class="swatch-group-title">Core &amp; Brand</h3>
+              <div class="grid-swatches">
+                <div class="swatch" data-token="--color-primary"><div class="swatch-color" style="background: var(--color-primary)"></div><div class="swatch-meta"><div class="swatch-name">Primary</div><div class="swatch-var">--color-primary</div><div class="swatch-hex"></div></div></div>
+                <div class="swatch" data-token="--color-secondary"><div class="swatch-color" style="background: var(--color-secondary)"></div><div class="swatch-meta"><div class="swatch-name">Secondary</div><div class="swatch-var">--color-secondary</div><div class="swatch-hex"></div></div></div>
+                <div class="swatch" data-token="--color-accent"><div class="swatch-color" style="background: var(--color-accent)"></div><div class="swatch-meta"><div class="swatch-name">Accent / CTA</div><div class="swatch-var">--color-accent</div><div class="swatch-hex"></div></div></div>
+                <div class="swatch" data-token="--color-destructive"><div class="swatch-color" style="background: var(--color-destructive)"></div><div class="swatch-meta"><div class="swatch-name">Destructive</div><div class="swatch-var">--color-destructive</div><div class="swatch-hex"></div></div></div>
+                <div class="swatch" data-token="--color-ring"><div class="swatch-color" style="background: var(--color-ring)"></div><div class="swatch-meta"><div class="swatch-name">Focus Ring</div><div class="swatch-var">--color-ring</div><div class="swatch-hex"></div></div></div>
+              </div>
+            </div>
+
+            <div class="swatch-group">
+              <h3 class="swatch-group-title">Surfaces, Text &amp; Borders</h3>
+              <div class="grid-swatches">
+                <div class="swatch" data-token="--color-background"><div class="swatch-color" style="background: var(--color-background)"></div><div class="swatch-meta"><div class="swatch-name">Background</div><div class="swatch-var">--color-background</div><div class="swatch-hex"></div></div></div>
+                <div class="swatch" data-token="--color-foreground"><div class="swatch-color" style="background: var(--color-foreground)"></div><div class="swatch-meta"><div class="swatch-name">Foreground</div><div class="swatch-var">--color-foreground</div><div class="swatch-hex"></div></div></div>
+                <div class="swatch" data-token="--color-card"><div class="swatch-color" style="background: var(--color-card)"></div><div class="swatch-meta"><div class="swatch-name">Card Surface</div><div class="swatch-var">--color-card</div><div class="swatch-hex"></div></div></div>
+                <div class="swatch" data-token="--color-muted"><div class="swatch-color" style="background: var(--color-muted)"></div><div class="swatch-meta"><div class="swatch-name">Muted Surface</div><div class="swatch-var">--color-muted</div><div class="swatch-hex"></div></div></div>
+                <div class="swatch" data-token="--color-muted-foreground"><div class="swatch-color" style="background: var(--color-muted-foreground)"></div><div class="swatch-meta"><div class="swatch-name">Muted Foreground</div><div class="swatch-var">--color-muted-foreground</div><div class="swatch-hex"></div></div></div>
+                <div class="swatch" data-token="--color-border"><div class="swatch-color" style="background: var(--color-border)"></div><div class="swatch-meta"><div class="swatch-name">Card Border</div><div class="swatch-var">--color-border</div><div class="swatch-hex"></div></div></div>
+                <div class="swatch" data-token="--color-input-border"><div class="swatch-color" style="background: var(--color-input-border)"></div><div class="swatch-meta"><div class="swatch-name">Input Border (≥3:1)</div><div class="swatch-var">--color-input-border</div><div class="swatch-hex"></div></div></div>
+              </div>
+            </div>
+
+            <div class="swatch-group">
+              <h3 class="swatch-group-title">Finance Semantic</h3>
+              <div class="grid-swatches">
+                <div class="swatch" data-token="--color-income"><div class="swatch-color" style="background: var(--color-income)"></div><div class="swatch-meta"><div class="swatch-name">Income</div><div class="swatch-var">--color-income</div><div class="swatch-hex"></div></div></div>
+                <div class="swatch" data-token="--color-income-subtle"><div class="swatch-color" style="background: var(--color-income-subtle)"></div><div class="swatch-meta"><div class="swatch-name">Income Subtle</div><div class="swatch-var">--color-income-subtle</div><div class="swatch-hex"></div></div></div>
+                <div class="swatch" data-token="--color-expense"><div class="swatch-color" style="background: var(--color-expense)"></div><div class="swatch-meta"><div class="swatch-name">Expense</div><div class="swatch-var">--color-expense</div><div class="swatch-hex"></div></div></div>
+                <div class="swatch" data-token="--color-expense-subtle"><div class="swatch-color" style="background: var(--color-expense-subtle)"></div><div class="swatch-meta"><div class="swatch-name">Expense Subtle</div><div class="swatch-var">--color-expense-subtle</div><div class="swatch-hex"></div></div></div>
+                <div class="swatch" data-token="--color-warning"><div class="swatch-color" style="background: var(--color-warning)"></div><div class="swatch-meta"><div class="swatch-name">Warning (Amber)</div><div class="swatch-var">--color-warning</div><div class="swatch-hex"></div></div></div>
+                <div class="swatch" data-token="--color-warning-subtle"><div class="swatch-color" style="background: var(--color-warning-subtle)"></div><div class="swatch-meta"><div class="swatch-name">Warning Subtle</div><div class="swatch-var">--color-warning-subtle</div><div class="swatch-hex"></div></div></div>
+                <div class="swatch" data-token="--color-transfer"><div class="swatch-color" style="background: var(--color-transfer)"></div><div class="swatch-meta"><div class="swatch-name">Transfer</div><div class="swatch-var">--color-transfer</div><div class="swatch-hex"></div></div></div>
+                <div class="swatch" data-token="--color-transfer-subtle"><div class="swatch-color" style="background: var(--color-transfer-subtle)"></div><div class="swatch-meta"><div class="swatch-name">Transfer Subtle</div><div class="swatch-var">--color-transfer-subtle</div><div class="swatch-hex"></div></div></div>
+              </div>
+            </div>
+
+            <div class="swatch-group">
+              <h3 class="swatch-group-title">Data Visualization (Recharts)</h3>
+              <div class="grid-swatches">
+                <div class="swatch" data-token="--color-chart-1"><div class="swatch-color" style="background: var(--color-chart-1)"></div><div class="swatch-meta"><div class="swatch-name">Chart Series 1</div><div class="swatch-var">--color-chart-1</div><div class="swatch-hex"></div></div></div>
+                <div class="swatch" data-token="--color-chart-2"><div class="swatch-color" style="background: var(--color-chart-2)"></div><div class="swatch-meta"><div class="swatch-name">Chart Series 2</div><div class="swatch-var">--color-chart-2</div><div class="swatch-hex"></div></div></div>
+                <div class="swatch" data-token="--color-chart-3"><div class="swatch-color" style="background: var(--color-chart-3)"></div><div class="swatch-meta"><div class="swatch-name">Chart Series 3</div><div class="swatch-var">--color-chart-3</div><div class="swatch-hex"></div></div></div>
+                <div class="swatch" data-token="--color-chart-4"><div class="swatch-color" style="background: var(--color-chart-4)"></div><div class="swatch-meta"><div class="swatch-name">Chart Series 4</div><div class="swatch-var">--color-chart-4</div><div class="swatch-hex"></div></div></div>
+                <div class="swatch" data-token="--color-chart-5"><div class="swatch-color" style="background: var(--color-chart-5)"></div><div class="swatch-meta"><div class="swatch-name">Chart Series 5</div><div class="swatch-var">--color-chart-5</div><div class="swatch-hex"></div></div></div>
+                <div class="swatch" data-token="--color-chart-grid"><div class="swatch-color" style="background: var(--color-chart-grid)"></div><div class="swatch-meta"><div class="swatch-name">Chart Grid</div><div class="swatch-var">--color-chart-grid</div><div class="swatch-hex"></div></div></div>
+              </div>
+            </div>
+          </section>
+
+          <section id="css-export">
+            <div class="code-box">
+              <div class="code-bar">
+                <button id="toggleCssBtn" class="code-toggle" type="button" aria-expanded="false" aria-controls="cssPanel">
+                  <svg class="chevron-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                  <span>CSS Variables (Synced with tokens.css)</span>
+                </button>
+                <button id="copyCssBtn" class="btn btn-secondary btn-sm" type="button">Copy CSS</button>
+              </div>
+              <div id="cssPanel" class="code-panel" hidden>
+                <pre><code id="cssExport">:root {
+  color-scheme: light;
+  accent-color: var(--color-accent);
+  caret-color: var(--color-accent);
+  scrollbar-color: var(--color-input-border) transparent;
+  scrollbar-width: thin;
+
+  --color-primary: #0F172A;
+  --color-on-primary: #FFFFFF;
+  --color-secondary: #1E3A8A;
+  --color-on-secondary: #FFFFFF;
+  --color-accent: #1D4ED8;
+  --color-on-accent: #FFFFFF;
+  --color-background: #F8FAFC;
+  --color-foreground: #020617;
+  --color-card: #FFFFFF;
+  --color-card-foreground: #020617;
+  --color-muted: #E8ECF1;
+  --color-muted-foreground: #475569;
+  --color-border: #E2E8F0;
+  --color-input-border: #64748B;
+  --color-destructive: #DC2626;
+  --color-on-destructive: #FFFFFF;
+  --color-ring: #1D4ED8;
+  --color-selection: rgba(29, 78, 216, 0.16);
+
+  --color-income: #047857;
+  --color-income-subtle: #ECFDF5;
+  --color-expense: #B91C1C;
+  --color-expense-subtle: #FEF2F2;
+  --color-warning: #B45309;
+  --color-warning-subtle: #FFFBEB;
+  --color-transfer: #1D4ED8;
+  --color-transfer-subtle: #EFF6FF;
+
+  --color-chart-1: #1D4ED8;
+  --color-chart-2: #047857;
+  --color-chart-3: #B45309;
+  --color-chart-4: #6D28D9;
+  --color-chart-5: #0F766E;
+  --color-chart-grid: #E2E8F0;
+
+  --font-heading: "IBM Plex Sans", sans-serif;
+  --font-body: "IBM Plex Sans", sans-serif;
+  --font-mono: "IBM Plex Mono", monospace;
+
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-base: 14px;
+  --text-md: 15px;
+  --text-lg: 18px;
+  --text-xl: 24px;
+  --text-2xl: 26px;
+
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 32px;
+  --space-2xl: 48px;
+  --space-3xl: 64px;
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 16px;
+  --radius-full: 9999px;
+
+  --shadow-sm: 0 1px 2px rgba(2, 6, 23, 0.05);
+  --shadow-md: 0 4px 6px rgba(2, 6, 23, 0.08);
+  --shadow-lg: 0 10px 15px rgba(2, 6, 23, 0.1);
+  --shadow-xl: 0 20px 25px rgba(2, 6, 23, 0.15);
+}
+
+[data-theme="dark"],
+.dark {
+  color-scheme: dark;
+  --color-primary: #F8FAFC;
+  --color-on-primary: #0F172A;
+  --color-secondary: #60A5FA;
+  --color-on-secondary: #0F172A;
+  --color-accent: #2563EB;
+  --color-on-accent: #FFFFFF;
+  --color-background: #0B1120;
+  --color-foreground: #F8FAFC;
+  --color-card: #131C31;
+  --color-card-foreground: #F8FAFC;
+  --color-muted: #1E293B;
+  --color-muted-foreground: #94A3B8;
+  --color-border: #334155;
+  --color-input-border: #64748B;
+  --color-destructive: #DC2626;
+  --color-on-destructive: #FFFFFF;
+  --color-ring: #60A5FA;
+  --color-selection: rgba(96, 165, 250, 0.28);
+
+  --color-income: #34D399;
+  --color-income-subtle: rgba(16, 185, 129, 0.14);
+  --color-expense: #F87171;
+  --color-expense-subtle: rgba(239, 68, 68, 0.14);
+  --color-warning: #FBBF24;
+  --color-warning-subtle: rgba(245, 158, 11, 0.14);
+  --color-transfer: #60A5FA;
+  --color-transfer-subtle: rgba(59, 130, 246, 0.14);
+
+  --color-chart-1: #60A5FA;
+  --color-chart-2: #34D399;
+  --color-chart-3: #FBBF24;
+  --color-chart-4: #A78BFA;
+  --color-chart-5: #2DD4BF;
+  --color-chart-grid: #334155;
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 4px 8px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 10px 20px rgba(0, 0, 0, 0.5);
+  --shadow-xl: 0 20px 30px rgba(0, 0, 0, 0.6);
+}
+
+::selection {
+  background: var(--color-selection);
+  color: var(--color-foreground);
+}
+
+a {
+  text-underline-offset: 0.18em;
+}</code></pre>
+              </div>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Mobile Thumb-Zone Add FAB (shown when scrolled past topbar) + Contextual Selection Bar -->
+  <button id="mobileAddFab" class="btn btn-primary mobile-add-fab" type="button" aria-label="Add transaction" hidden>+ Add</button>
+  <div id="mobileCtaBar" class="mobile-cta-bar" hidden>
+    <div id="mobileSelBar" class="mobile-sel-bar">
+      <span id="mobileSelCount" class="mobile-sel-count">0 selected</span>
+      <button id="mobileClearSelBtn" class="btn btn-secondary btn-sm" type="button">Clear</button>
+      <button id="mobileDeleteSelBtn" class="btn btn-destructive btn-sm" type="button">Delete</button>
+    </div>
+  </div>
+
+  <!-- Add / Edit Transaction Modal -->
+  <div id="addTxModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="addTxTitle" hidden>
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="addTxTitle">Add Transaction</h3>
+        <button class="btn btn-secondary btn-icon modal-close" type="button" aria-label="Close modal">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+      <p id="addTxSubtitle" style="margin: 0 0 16px; color: var(--color-muted-foreground); font-size: var(--text-sm);">Record a new income, expense, or internal transfer entry.</p>
+      <form id="addTxForm" novalidate>
+        <div class="modal-grid">
+          <div class="modal-field">
+            <label class="field-label" for="modalType">Type</label>
+            <select id="modalType" class="select">
+              <option value="expense">Expense</option>
+              <option value="income">Income</option>
+              <option value="transfer">Transfer</option>
+            </select>
+          </div>
+          <div id="modalCategoryGroup" class="modal-field">
+            <label class="field-label" for="modalCategory">Category</label>
+            <select id="modalCategory" class="select"></select>
+            <p id="modalBudgetHint" class="field-hint" aria-live="polite" hidden></p>
+          </div>
+        </div>
+
+        <div class="modal-field">
+          <label class="field-label" for="modalDate">Date (December 2026)</label>
+          <input id="modalDate" class="input" type="date" value="2026-12-05" min="2026-12-01" max="2026-12-31" aria-describedby="modalDateError" />
+          <p id="modalDateError" class="field-error" hidden>Please select a date within December 2026.</p>
+        </div>
+
+        <div id="modalAccountGroup" class="modal-field">
+          <label class="field-label" for="modalAccount">Account</label>
+          <select id="modalAccount" class="select">
+            <option value="Chase Checking">Chase Checking</option>
+            <option value="Ally Savings">Ally Savings</option>
+          </select>
+          <p id="modalAccountHint" class="field-hint"></p>
+        </div>
+
+        <div id="modalTransferGroup" class="modal-field" hidden>
+          <div class="modal-grid">
+            <div>
+              <label class="field-label" for="modalFromAccount">From Account</label>
+              <select id="modalFromAccount" class="select" aria-describedby="modalTransferError modalTransferHint">
+                <option value="Chase Checking">Chase Checking</option>
+                <option value="Ally Savings">Ally Savings</option>
+              </select>
+            </div>
+            <div>
+              <label class="field-label" for="modalToAccount">To Account</label>
+              <select id="modalToAccount" class="select" aria-describedby="modalTransferError modalTransferHint">
+                <option value="Ally Savings">Ally Savings</option>
+                <option value="Chase Checking">Chase Checking</option>
+              </select>
+            </div>
+          </div>
+          <p id="modalTransferError" class="field-error" hidden>From and To accounts must be different.</p>
+          <p id="modalTransferHint" class="field-hint">Transfers move funds between your own accounts and are excluded from expense totals.</p>
+        </div>
+
+        <div class="modal-field">
+          <label class="field-label" for="modalDesc">Description</label>
+          <input id="modalDesc" class="input" type="text" placeholder="e.g. Trader Joe's" aria-describedby="modalDescError" />
+          <p id="modalDescError" class="field-error" hidden>Please enter a description.</p>
+        </div>
+        <div class="modal-field">
+          <label class="field-label" for="modalAmount">Amount (USD)</label>
+          <input id="modalAmount" class="input" type="text" inputmode="decimal" placeholder="e.g. $64.50" aria-describedby="modalAmountError" />
+          <p id="modalAmountError" class="field-error" hidden>Enter a positive amount up to $999,999,999.99 (max 2 decimals).</p>
+        </div>
+        <div id="dirtyGuard" class="dirty-guard" role="alert" hidden>
+          <span>You have unsaved changes.</span>
+          <div class="dirty-guard-actions">
+            <button id="dirtyKeepBtn" class="btn btn-secondary btn-sm" type="button">Keep Editing</button>
+            <button id="dirtyDiscardBtn" class="btn btn-destructive btn-sm" type="button">Discard</button>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button id="modalDeleteBtn" class="btn btn-destructive btn-modal-delete" type="button" hidden>Delete</button>
+          <button class="btn btn-secondary modal-close" type="button">Cancel</button>
+          <button id="confirmAddBtn" class="btn btn-primary" type="submit">Save Transaction</button>
         </div>
       </form>
-    </section>
-    <section aria-labelledby="style-heading">
-      <h2 id="style-heading">Style, effects, anti-patterns</h2>
-      <p><strong>Style:</strong> Minimalism &amp; Swiss Style</p>
-      <p><strong>Key effects:</strong> Subtle hover (200-250ms), smooth transitions, sharp shadows if any, clear type hierarchy, fast loading</p>
-      <h3>Anti-patterns</h3>
-      <ul>
-        <li>Playful design</li><li>Poor security UX</li><li>AI purple/pink gradients</li>
-      </ul>
-    </section>
-  </main>
+    </div>
+  </div>
+
+  <!-- Destructive Confirmation Modal -->
+  <div id="deleteModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="deleteTitle" hidden>
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="deleteTitle">Delete Selected Transactions?</h3>
+        <button class="btn btn-secondary btn-icon modal-close" type="button" aria-label="Close modal">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+      <p id="deleteSummary" style="margin: 0; color: var(--color-muted-foreground); font-size: var(--text-sm);">You can undo within 9 seconds (or press Ctrl+Z).</p>
+      <ul id="deleteList" class="delete-list"></ul>
+      <div class="modal-actions">
+        <button class="btn btn-secondary modal-close" type="button">Cancel</button>
+        <button id="confirmDeleteBtn" class="btn btn-destructive" type="button">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Help & Shortcuts Modal -->
+  <div id="helpModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="helpTitle" hidden>
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="helpTitle">Help, Shortcuts &amp; Accounting Notes</h3>
+        <button class="btn btn-secondary btn-icon modal-close" type="button" aria-label="Close help">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+      <p style="margin: 0 0 12px; color: var(--color-muted-foreground); font-size: var(--text-sm);">Click any transaction row to edit it. Internal <strong>Transfer</strong> entries move funds between your own accounts and are excluded from expense totals.</p>
+      <div class="shortcut-list">
+        <div class="shortcut-row"><span>Focus Transaction Search</span><kbd>/</kbd></div>
+        <div class="shortcut-row"><span>New Transaction</span><kbd>N</kbd></div>
+        <div class="shortcut-row"><span>Undo Last Deletion</span><kbd id="helpUndoKbd">Ctrl+Z</kbd></div>
+        <div class="shortcut-row"><span>Open Help</span><kbd>?</kbd></div>
+        <div class="shortcut-row"><span>Close Modal / Drawer</span><kbd>Esc</kbd></div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-primary modal-close" type="button">Got it</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Undo & Feedback Toast Stack -->
+  <div class="toast-stack" aria-live="polite">
+    <div id="undoToast" class="toast" role="status" hidden>
+      <span id="undoToastText"></span>
+      <div class="toast-actions">
+        <button id="toastUndoBtn" class="toast-undo" type="button">Undo (Ctrl+Z)</button>
+        <button id="undoDismissBtn" class="toast-dismiss" type="button" aria-label="Dismiss undo notification">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+    </div>
+    <div id="toast" class="toast" role="status" hidden>
+      <span id="toastText"></span>
+      <div class="toast-actions">
+        <button id="toastDismissBtn" class="toast-dismiss" type="button" aria-label="Dismiss notification">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const root = document.documentElement;
+    const appShell = document.getElementById('appShell');
+    const shellMain = document.getElementById('shellMain');
+    const sidebar = document.getElementById('sidebar');
+    const menuBtn = document.getElementById('menuBtn');
+    const closeMenuBtn = document.getElementById('closeMenuBtn');
+    const drawerBackdrop = document.getElementById('drawerBackdrop');
+    const pageTitle = document.getElementById('pageTitle');
+    const pageSubtitle = document.getElementById('pageSubtitle');
+    const panelWorkspace = document.getElementById('panelWorkspace');
+    const panelReference = document.getElementById('panelReference');
+    const refToggleBtn = document.getElementById('refToggleBtn');
+    const backToLedgerBtn = document.getElementById('backToLedgerBtn');
+    const mobileAddFab = document.getElementById('mobileAddFab');
+    const mobileCtaBar = document.getElementById('mobileCtaBar');
+    const addTxBtn = document.getElementById('addTxBtn');
+    const mobileSelBar = document.getElementById('mobileSelBar');
+    const mobileSelCount = document.getElementById('mobileSelCount');
+    const mobileClearSelBtn = document.getElementById('mobileClearSelBtn');
+    const mobileDeleteSelBtn = document.getElementById('mobileDeleteSelBtn');
+    const btn = document.getElementById('themeToggle');
+    const icon = document.getElementById('themeIcon');
+    const label = document.getElementById('themeLabel');
+    const toggleCssBtn = document.getElementById('toggleCssBtn');
+    const cssPanel = document.getElementById('cssPanel');
+    const copyBtn = document.getElementById('copyCssBtn');
+    const cssExport = document.getElementById('cssExport');
+    const liveStatus = document.getElementById('liveStatus');
+    const txCountMeta = document.getElementById('txCountMeta');
+    const kpiNetWorth = document.getElementById('kpiNetWorth');
+    const kpiNetDelta = document.getElementById('kpiNetDelta');
+    const kpiCashflow = document.getElementById('kpiCashflow');
+    const kpiIncome = document.getElementById('kpiIncome');
+    const kpiIncomeBadge = document.getElementById('kpiIncomeBadge');
+    const kpiExpenses = document.getElementById('kpiExpenses');
+    const kpiBudgetBadge = document.getElementById('kpiBudgetBadge');
+    const acctBalChecking = document.getElementById('acctBalChecking');
+    const acctBalSavings = document.getElementById('acctBalSavings');
+    const spendingMixTotal = document.getElementById('spendingMixTotal');
+    const spendingMixSvg = document.getElementById('spendingMixSvg');
+    const spendingMixLegend = document.getElementById('spendingMixLegend');
+    const searchInput = document.getElementById('searchInput');
+    const searchKbdHint = document.getElementById('searchKbdHint');
+    const clearSearchBtn = document.getElementById('clearSearchBtn');
+    const amountErrorInput = document.getElementById('amountErrorInput');
+    const amountErrorMsg = document.getElementById('amountErrorMsg');
+    const filterKind = document.getElementById('filterKind');
+    const filterCategory = document.getElementById('filterCategory');
+    const filterAccount = document.getElementById('filterAccount');
+    const filterDateRange = document.getElementById('filterDateRange');
+    const activeFilterChip = document.getElementById('activeFilterChip');
+    const clearFiltersBtn = document.getElementById('clearFiltersBtn');
+    const exportCsvBtn = document.getElementById('exportCsvBtn');
+    const selectAllRows = document.getElementById('selectAllRows');
+    const deleteSelectedBtn = document.getElementById('deleteSelectedBtn');
+    const txBody = document.getElementById('txBody');
+    const txEmptyRow = document.getElementById('txEmptyRow');
+    const txEmptyText = document.getElementById('txEmptyText');
+    const txEmptyActionBtn = document.getElementById('txEmptyActionBtn');
+    const thDate = document.getElementById('thDate');
+    const thAmount = document.getElementById('thAmount');
+    const sortDateIcon = document.getElementById('sortDateIcon');
+    const sortAmountIcon = document.getElementById('sortAmountIcon');
+    const addTxModal = document.getElementById('addTxModal');
+    const addTxTitle = document.getElementById('addTxTitle');
+    const addTxSubtitle = document.getElementById('addTxSubtitle');
+    const confirmAddBtn = document.getElementById('confirmAddBtn');
+    const modalDeleteBtn = document.getElementById('modalDeleteBtn');
+    const addTxForm = document.getElementById('addTxForm');
+    const modalType = document.getElementById('modalType');
+    const modalCategoryGroup = document.getElementById('modalCategoryGroup');
+    const modalCategory = document.getElementById('modalCategory');
+    const modalBudgetHint = document.getElementById('modalBudgetHint');
+    const modalDate = document.getElementById('modalDate');
+    const modalDateError = document.getElementById('modalDateError');
+    const modalAccountGroup = document.getElementById('modalAccountGroup');
+    const modalAccount = document.getElementById('modalAccount');
+    const modalAccountHint = document.getElementById('modalAccountHint');
+    const modalTransferGroup = document.getElementById('modalTransferGroup');
+    const modalFromAccount = document.getElementById('modalFromAccount');
+    const modalToAccount = document.getElementById('modalToAccount');
+    const modalTransferError = document.getElementById('modalTransferError');
+    const modalTransferHint = document.getElementById('modalTransferHint');
+    const modalDesc = document.getElementById('modalDesc');
+    const modalDescError = document.getElementById('modalDescError');
+    const modalAmount = document.getElementById('modalAmount');
+    const modalAmountError = document.getElementById('modalAmountError');
+    const dirtyGuard = document.getElementById('dirtyGuard');
+    const dirtyKeepBtn = document.getElementById('dirtyKeepBtn');
+    const dirtyDiscardBtn = document.getElementById('dirtyDiscardBtn');
+    const deleteModal = document.getElementById('deleteModal');
+    const deleteList = document.getElementById('deleteList');
+    const helpModal = document.getElementById('helpModal');
+    const helpUndoKbd = document.getElementById('helpUndoKbd');
+    const toast = document.getElementById('toast');
+    const toastText = document.getElementById('toastText');
+    const toastDismissBtn = document.getElementById('toastDismissBtn');
+    const undoToast = document.getElementById('undoToast');
+    const undoToastText = document.getElementById('undoToastText');
+    const toastUndoBtn = document.getElementById('toastUndoBtn');
+    const undoDismissBtn = document.getElementById('undoDismissBtn');
+
+    const IS_MAC = /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent || '');
+    const UNDO_SHORTCUT = IS_MAC ? '\u2318Z' : 'Ctrl+Z';
+    helpUndoKbd.textContent = UNDO_SHORTCUT;
+    toastUndoBtn.textContent = `Undo (${UNDO_SHORTCUT})`;
+
+    const moonPath = '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>';
+    const sunPath = '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>';
+    const sortNonePath = '<path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/>';
+    const sortDescPath = '<path d="m6 9 6 6 6-6"/>';
+    const sortAscPath = '<path d="m18 15-6-6-6 6"/>';
+
+    const svgCheck = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></svg>';
+    const svgWarn = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>';
+    const svgAlert = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg>';
+    const svgUp = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>';
+    const svgDown = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 7 7 17"/><path d="M17 17H7V7"/></svg>';
+    const svgTransfer = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>';
+
+    const CATEGORY_OPTIONS = {
+      expense: ['Groceries', 'Dining', 'Transport', 'Shopping'],
+      income: ['Salary', 'Bonus', 'Freelance', 'Interest'],
+      transfer: ['Transfer']
+    };
+
+    /* 100% Reconciled Integer-Cents Baselines */
+    const OPENING_ACCOUNT_CENTS = {
+      'Chase Checking': 1453800,
+      'Ally Savings': 12500000
+    };
+    const OPENING_BALANCE_CENTS = OPENING_ACCOUNT_CENTS['Chase Checking'] + OPENING_ACCOUNT_CENTS['Ally Savings']; // $139,538.00
+    const MAX_AMOUNT_CENTS = 99999999999;   // $999,999,999.99
+    const BUDGET_LIMITS = {
+      Groceries: 45000,
+      Transport: 50000,
+      Dining: 100000,
+      Shopping: 60000
+    };
+    const TOTAL_BUDGET_CENTS = Object.values(BUDGET_LIMITS).reduce((a, b) => a + b, 0);
+
+    let toastTimer = null;
+    let undoTimer = null;
+    let undoRemaining = 0;
+    let undoStart = 0;
+    let deletedRowsCache = [];
+    let activeModal = null;
+    let editingRow = null;
+    let deleteReturnRow = null;
+    let initialFormSnapshot = '';
+    let drawerOpen = false;
+    let lastFocusedTrigger = null;
+    let activeSort = { col: 'date', asc: false };
+    let emptyMode = 'filtered';
+    let currentAccountCents = { ...OPENING_ACCOUNT_CENTS };
+    let topbarCtaVisible = true;
+
+    const currencyFmt = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+    const moneyRe = /^\$?\s?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?$/;
+
+    function formatCents(cents) { return currencyFmt.format(cents / 100); }
+
+    function parseAmountToCents(raw) {
+      const trimmed = raw.trim();
+      if (!moneyRe.test(trimmed)) return NaN;
+      const numStr = trimmed.replace(/[$,\s]/g, '');
+      const [whole, frac = ''] = numStr.split('.');
+      const cents = Number(whole) * 100 + Number(frac.padEnd(2, '0'));
+      return Number.isSafeInteger(cents) && cents <= MAX_AMOUNT_CENTS ? cents : NaN;
+    }
+
+    function formatDisplayDate(iso) {
+      const [y, m, d] = iso.split('-').map(Number);
+      return new Date(y, m - 1, d).toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' });
+    }
+
+    function updateSwatchValues() {
+      const styles = getComputedStyle(root);
+      document.querySelectorAll('.swatch[data-token]').forEach((el) => {
+        const val = styles.getPropertyValue(el.dataset.token).trim();
+        const hexEl = el.querySelector('.swatch-hex');
+        if (hexEl) hexEl.textContent = val;
+      });
+    }
+    updateSwatchValues();
+
+    function getFocusable(container) {
+      return Array.from(container.querySelectorAll('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'))
+        .filter((el) => !el.hidden && el.offsetParent !== null);
+    }
+
+    /* Two-View Switcher + Scroll-Spy */
+    function updateActiveNav(targetId) {
+      document.querySelectorAll('.nav-item').forEach((n) => {
+        const match = n.dataset.target === targetId;
+        n.classList.toggle('is-active', match);
+        if (match) n.setAttribute('aria-current', 'location');
+        else n.removeAttribute('aria-current');
+      });
+    }
+
+    function setActiveView(view, targetSectionId = null) {
+      const isWorkspace = view === 'workspace';
+      panelWorkspace.hidden = !isWorkspace;
+      panelReference.hidden = isWorkspace;
+      refToggleBtn.setAttribute('aria-pressed', String(!isWorkspace));
+      pageTitle.textContent = isWorkspace ? 'December 2026 Ledger' : 'System Reference';
+      pageSubtitle.textContent = isWorkspace ? 'Personal Finance Manager · USD · Reconciled live' : 'Tokens, UI Specimens & CSS Variables';
+
+      if (isWorkspace) {
+        updateActiveNav(targetSectionId || 'overview');
+        syncSelection();
+      } else {
+        updateActiveNav('');
+        mobileCtaBar.hidden = true;
+        mobileAddFab.hidden = true;
+      }
+
+      if (targetSectionId) {
+        const el = document.getElementById(targetSectionId);
+        if (el) el.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      }
+    }
+
+    refToggleBtn.addEventListener('click', () => {
+      if (drawerOpen) setDrawer(false, false);
+      setActiveView(panelReference.hidden ? 'reference' : 'workspace');
+    });
+    backToLedgerBtn.addEventListener('click', () => setActiveView('workspace', 'overview'));
+    document.querySelectorAll('.ref-jump-btn').forEach((b) => {
+      b.addEventListener('click', () => setActiveView('reference', b.dataset.refTarget));
+    });
+
+    if ('IntersectionObserver' in window) {
+      const spyObserver = new IntersectionObserver((entries) => {
+        if (panelWorkspace.hidden) return;
+        const visible = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+        if (visible.length > 0) updateActiveNav(visible[0].target.id);
+      }, { rootMargin: '-15% 0px -65% 0px', threshold: 0 });
+      ['overview', 'transactions', 'budgets'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) spyObserver.observe(el);
+      });
+      window.addEventListener('scroll', () => {
+        if (panelWorkspace.hidden) return;
+        if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 40) {
+          updateActiveNav('budgets');
+        }
+      }, { passive: true });
+      const topbarObserver = new IntersectionObserver((entries) => {
+        topbarCtaVisible = entries[0] ? entries[0].isIntersecting : true;
+        syncSelection();
+      }, { threshold: 0.1 });
+      topbarObserver.observe(addTxBtn);
+    }
+
+    /* Accessible Mobile Drawer with inert, focus trap & focus restore */
+    function isMobileViewport() { return window.matchMedia('(max-width: 960px)').matches; }
+
+    function setDrawer(open, restoreFocus = true) {
+      drawerOpen = open && isMobileViewport();
+      sidebar.classList.toggle('is-open', drawerOpen);
+      drawerBackdrop.classList.toggle('is-open', drawerOpen);
+      menuBtn.setAttribute('aria-expanded', String(drawerOpen));
+      shellMain.inert = drawerOpen;
+      if (drawerOpen) closeMenuBtn.focus();
+      else if (restoreFocus && isMobileViewport()) menuBtn.focus();
+    }
+
+    menuBtn.addEventListener('click', () => setDrawer(!drawerOpen));
+    closeMenuBtn.addEventListener('click', () => setDrawer(false, true));
+    drawerBackdrop.addEventListener('click', () => setDrawer(false, true));
+
+    document.querySelectorAll('.nav-item').forEach((item) => {
+      item.addEventListener('click', () => {
+        const view = item.dataset.view;
+        const target = item.dataset.target;
+        if (drawerOpen) setDrawer(false, false);
+        setActiveView(view, target);
+      });
+    });
+
+    /* CSS Variables Toggle */
+    toggleCssBtn.addEventListener('click', () => {
+      const expanded = toggleCssBtn.getAttribute('aria-expanded') === 'true';
+      toggleCssBtn.setAttribute('aria-expanded', String(!expanded));
+      cssPanel.hidden = expanded;
+    });
+
+    /* Decoupled Feedback Toast & 9s Deletion Undo Toast */
+    function hideToast(restoreFocus = false) {
+      const hadFocus = toast.contains(document.activeElement);
+      clearTimeout(toastTimer);
+      toast.hidden = true;
+      if (restoreFocus && hadFocus) {
+        addTxBtn.focus();
+      }
+    }
+
+    function showToast(message) {
+      toastText.textContent = message;
+      toast.hidden = false;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => hideToast(true), 3500);
+    }
+
+    function hideUndoToast(restoreFocus = false) {
+      const hadFocus = undoToast.contains(document.activeElement);
+      clearTimeout(undoTimer);
+      undoToast.hidden = true;
+      deletedRowsCache = [];
+      if (restoreFocus && hadFocus) {
+        addTxBtn.focus();
+      }
+    }
+
+    function startUndoTimer(ms) {
+      clearTimeout(undoTimer);
+      undoRemaining = ms;
+      undoStart = Date.now();
+      undoTimer = setTimeout(() => hideUndoToast(true), ms);
+    }
+
+    function showUndoToast(message, focusUndo = false) {
+      undoToastText.textContent = message;
+      undoToast.hidden = false;
+      startUndoTimer(9000);
+      if (focusUndo) toastUndoBtn.focus();
+    }
+
+    toastDismissBtn.addEventListener('click', () => hideToast(true));
+    undoDismissBtn.addEventListener('click', () => hideUndoToast(true));
+    undoToast.addEventListener('mouseenter', () => {
+      if (undoToast.hidden) return;
+      clearTimeout(undoTimer);
+      undoRemaining = Math.max(1000, undoRemaining - (Date.now() - undoStart));
+    });
+    undoToast.addEventListener('mouseleave', () => { if (!undoToast.hidden) startUndoTimer(undoRemaining); });
+    undoToast.addEventListener('focusin', () => {
+      if (undoToast.hidden) return;
+      clearTimeout(undoTimer);
+      undoRemaining = Math.max(1500, undoRemaining - (Date.now() - undoStart));
+    });
+    undoToast.addEventListener('focusout', () => { if (!undoToast.hidden) startUndoTimer(undoRemaining); });
+
+    /* Accessible Modals with inert + focus trap + dirty guard */
+    function getTxFormSnapshot() {
+      return JSON.stringify([
+        modalType.value, modalCategory.value, modalDate.value,
+        modalAccount.value, modalFromAccount.value, modalToAccount.value,
+        modalDesc.value.trim(), modalAmount.value.trim()
+      ]);
+    }
+    function isTxFormDirty() { return getTxFormSnapshot() !== initialFormSnapshot; }
+
+    function openModal(modal, triggerEl = document.activeElement) {
+      if (drawerOpen) setDrawer(false, false);
+      closeAllModals(false, true);
+      lastFocusedTrigger = triggerEl;
+      activeModal = modal;
+      appShell.inert = true;
+      mobileCtaBar.inert = true;
+      mobileAddFab.inert = true;
+      modal.hidden = false;
+      dirtyGuard.hidden = true;
+      const focusables = getFocusable(modal);
+      const firstInput = modal.querySelector('input:not([disabled]), select:not([disabled])');
+      if (firstInput) firstInput.focus();
+      else if (focusables.length > 0) focusables[0].focus();
+    }
+
+    function closeAllModals(restoreFocus = true, force = false) {
+      if (!force && activeModal === addTxModal && isTxFormDirty()) {
+        dirtyGuard.hidden = false;
+        dirtyKeepBtn.focus();
+        return;
+      }
+      if (restoreFocus && activeModal === deleteModal && deleteReturnRow) {
+        editingRow = deleteReturnRow;
+        deleteReturnRow = null;
+        deleteModal.hidden = true;
+        addTxModal.hidden = false;
+        activeModal = addTxModal;
+        modalDeleteBtn.focus();
+        return;
+      }
+      deleteReturnRow = null;
+      dirtyGuard.hidden = true;
+      [addTxModal, deleteModal, helpModal].forEach((m) => { m.hidden = true; });
+      appShell.inert = false;
+      mobileCtaBar.inert = false;
+      mobileAddFab.inert = false;
+      activeModal = null;
+      if (restoreFocus && lastFocusedTrigger && !lastFocusedTrigger.disabled && !lastFocusedTrigger.hidden && lastFocusedTrigger.offsetParent !== null && typeof lastFocusedTrigger.focus === 'function') {
+        lastFocusedTrigger.focus();
+        lastFocusedTrigger = null;
+      } else if (restoreFocus) {
+        addTxBtn.focus();
+        lastFocusedTrigger = null;
+      }
+    }
+
+    dirtyKeepBtn.addEventListener('click', () => {
+      dirtyGuard.hidden = true;
+      modalDesc.focus();
+    });
+    dirtyDiscardBtn.addEventListener('click', () => closeAllModals(true, true));
+
+    [addTxModal, deleteModal, helpModal].forEach((overlay) => {
+      overlay.addEventListener('click', (e) => { if (e.target === overlay) closeAllModals(true, false); });
+    });
+
+    /* Theme Toggle with localStorage + prefers-color-scheme */
+    function applyTheme(isDark, announce = false) {
+      if (isDark) {
+        root.setAttribute('data-theme', 'dark');
+        icon.innerHTML = sunPath;
+        label.textContent = 'Light Mode';
+        btn.setAttribute('aria-pressed', 'true');
+        btn.setAttribute('aria-label', 'Switch to light mode');
+        if (announce) liveStatus.textContent = 'Switched to dark mode.';
+      } else {
+        root.removeAttribute('data-theme');
+        icon.innerHTML = moonPath;
+        label.textContent = 'Dark Mode';
+        btn.setAttribute('aria-pressed', 'false');
+        btn.setAttribute('aria-label', 'Switch to dark mode');
+        if (announce) liveStatus.textContent = 'Switched to light mode.';
+      }
+      updateSwatchValues();
+    }
+
+    try {
+      const savedTheme = localStorage.getItem('pfm-theme');
+      const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      if (savedTheme === 'dark' || (savedTheme === null && prefersDark)) applyTheme(true, false);
+    } catch { /* ignore storage restrictions */ }
+
+    btn.addEventListener('click', () => {
+      const nextDark = root.getAttribute('data-theme') !== 'dark';
+      applyTheme(nextDark, true);
+      try { localStorage.setItem('pfm-theme', nextDark ? 'dark' : 'light'); } catch { /* ignore */ }
+    });
+
+    /* Reference Specimen Validation & Buttons */
+    amountErrorInput.addEventListener('input', () => {
+      const cents = parseAmountToCents(amountErrorInput.value);
+      const valid = Number.isFinite(cents) && cents > 0;
+      amountErrorInput.setAttribute('aria-invalid', valid ? 'false' : 'true');
+      amountErrorInput.classList.toggle('input-error', !valid);
+      amountErrorMsg.hidden = valid;
+    });
+    document.getElementById('retrySyncBtn').addEventListener('click', () => showToast('Retrying Chase Checking sync (specimen)...'));
+    document.getElementById('specimenClearBtn').addEventListener('click', () => showToast('Empty state specimen CTA clicked.'));
+    document.getElementById('specimenButtons').addEventListener('click', (e) => {
+      const btnEl = e.target.closest('button[data-specimen]');
+      if (btnEl) showToast(`${btnEl.dataset.specimen} button specimen clicked.`);
+    });
+
+    /* Live Transactions, Reconciled KPIs, Account Balances, Budgets & Spending Mix */
+    function getTxRows() { return Array.from(txBody.querySelectorAll('tr.tx-row')); }
+    function getVisibleTxRows() { return getTxRows().filter((row) => !row.hidden); }
+
+    const CHART_SERIES = [
+      { key: 'Dining', colorVar: '--color-chart-3' },
+      { key: 'Shopping', colorVar: '--color-chart-4' },
+      { key: 'Groceries', colorVar: '--color-chart-5' },
+      { key: 'Transport', colorVar: '--color-chart-1' }
+    ];
+
+    function recalculateLiveMetrics() {
+      let incomeCents = 0;
+      let incomeCount = 0;
+      let expenseCents = 0;
+      const catSpentCents = { Groceries: 0, Transport: 0, Dining: 0, Shopping: 0 };
+      const acctCents = { ...OPENING_ACCOUNT_CENTS };
+
+      getTxRows().forEach((row) => {
+        const kind = row.dataset.kind;
+        const absCents = Math.abs(Number(row.dataset.cents));
+        const accts = (row.dataset.accounts || '').split(',').map((s) => s.trim());
+        if (kind === 'income') {
+          incomeCents += absCents;
+          incomeCount += 1;
+          if (Object.prototype.hasOwnProperty.call(acctCents, accts[0])) acctCents[accts[0]] += absCents;
+        } else if (kind === 'expense') {
+          expenseCents += absCents;
+          if (Object.prototype.hasOwnProperty.call(catSpentCents, row.dataset.type)) {
+            catSpentCents[row.dataset.type] += absCents;
+          }
+          if (Object.prototype.hasOwnProperty.call(acctCents, accts[0])) acctCents[accts[0]] -= absCents;
+        } else if (kind === 'transfer' && accts.length >= 2) {
+          if (Object.prototype.hasOwnProperty.call(acctCents, accts[0])) acctCents[accts[0]] -= absCents;
+          if (Object.prototype.hasOwnProperty.call(acctCents, accts[1])) acctCents[accts[1]] += absCents;
+        }
+      });
+
+      const netCashflowCents = incomeCents - expenseCents;
+      const netCents = OPENING_BALANCE_CENTS + netCashflowCents;
+      const deltaPct = ((netCents - OPENING_BALANCE_CENTS) / OPENING_BALANCE_CENTS) * 100;
+      const budgetPct = Math.round((expenseCents / TOTAL_BUDGET_CENTS) * 100);
+      const budgetTotalLabel = formatCents(TOTAL_BUDGET_CENTS);
+
+      kpiNetWorth.textContent = formatCents(netCents);
+      kpiNetDelta.className = `badge ${deltaPct >= 0 ? 'badge-income' : 'badge-expense'}`;
+      kpiNetDelta.innerHTML = `${deltaPct >= 0 ? svgUp : svgDown} ${deltaPct >= 0 ? '+' : ''}${deltaPct.toFixed(1)}% this month`;
+      kpiCashflow.textContent = `Net Cashflow ${netCashflowCents >= 0 ? '+' : '-'}${formatCents(Math.abs(netCashflowCents))}`;
+
+      currentAccountCents = { ...acctCents };
+      acctBalChecking.textContent = formatCents(acctCents['Chase Checking']);
+      acctBalSavings.textContent = formatCents(acctCents['Ally Savings']);
+
+      kpiIncome.textContent = `+${formatCents(incomeCents)}`;
+      kpiIncomeBadge.className = `badge ${incomeCount > 0 ? 'badge-income' : 'badge-muted'}`;
+      kpiIncomeBadge.innerHTML = `${incomeCount > 0 ? svgUp : svgCheck} ${incomeCount} income ${incomeCount === 1 ? 'entry' : 'entries'}`;
+
+      kpiExpenses.textContent = `-${formatCents(expenseCents)}`;
+      if (budgetPct >= 100) {
+        kpiBudgetBadge.className = 'badge badge-expense';
+        kpiBudgetBadge.innerHTML = `${svgAlert} ${budgetPct}% of ${budgetTotalLabel} budget`;
+      } else if (budgetPct >= 80) {
+        kpiBudgetBadge.className = 'badge badge-warning';
+        kpiBudgetBadge.innerHTML = `${svgWarn} ${budgetPct}% of ${budgetTotalLabel} budget`;
+      } else {
+        kpiBudgetBadge.className = 'badge badge-income';
+        kpiBudgetBadge.innerHTML = `${svgCheck} ${budgetPct}% of ${budgetTotalLabel} budget`;
+      }
+
+      /* Update Spending Mix SVG Chart (--color-chart-1,3,4,5) with Largest-Remainder Rounding */
+      const rawRate = incomeCents > 0 ? Math.round((netCashflowCents / incomeCents) * 100) : 0;
+      const rateLabel = netCashflowCents < 0
+        ? `Deficit (${Math.abs(rawRate)}%)`
+        : `${rawRate}% savings rate`;
+      spendingMixTotal.textContent = `${formatCents(expenseCents)} spent \u00B7 ${rateLabel}`;
+      let xOffset = 0;
+      const svgRects = [];
+      const legendItems = [];
+      if (expenseCents > 0) {
+        const rawShares = CHART_SERIES.map(({ key, colorVar }) => {
+          const val = catSpentCents[key] || 0;
+          const exactPct = (val / expenseCents) * 100;
+          const floorPct = Math.floor(exactPct);
+          return { key, colorVar, val, floorPct, rem: exactPct - floorPct };
+        });
+        let remainder = 100 - rawShares.reduce((sum, s) => sum + s.floorPct, 0);
+        [...rawShares].sort((a, b) => b.rem - a.rem).forEach((s) => {
+          if (remainder > 0) { s.floorPct += 1; remainder -= 1; }
+        });
+        rawShares.forEach(({ key, colorVar, val, floorPct }) => {
+          const width = (val / expenseCents) * 1000;
+          if (width > 0) {
+            svgRects.push(`<rect x="${xOffset.toFixed(2)}" y="0" width="${width.toFixed(2)}" height="14" fill="var(${colorVar})"></rect>`);
+            xOffset += width;
+          }
+          legendItems.push(`<span class="legend-item"><span class="legend-dot" style="background: var(${colorVar});"></span>${key}: <span class="mono-num">${formatCents(val)} (${floorPct}%)</span></span>`);
+        });
+      } else {
+        legendItems.push('<span class="legend-item">No expenses recorded in December 2026 yet.</span>');
+      }
+      spendingMixSvg.innerHTML = svgRects.join('');
+      spendingMixLegend.innerHTML = legendItems.join('');
+
+      /* Update all 4 Monthly Budget cards 1:1 with transactions */
+      Object.entries(BUDGET_LIMITS).forEach(([cat, limitCents]) => {
+        const card = document.querySelector(`[data-budget-cat="${cat}"]`);
+        if (!card) return;
+        const spent = catSpentCents[cat];
+        const pct = Math.round((spent / limitCents) * 100);
+        const clamped = Math.min(100, pct);
+        card.querySelector('.budget-title').textContent = `${cat} (${pct}%)`;
+        card.querySelector('.budget-amounts').textContent = `${formatCents(spent)} / ${formatCents(limitCents)}`;
+
+        const badge = card.querySelector('.budget-badge');
+        const fill = card.querySelector('.progress-fill');
+        const track = card.querySelector('.progress-track');
+        fill.style.width = `${clamped}%`;
+        track.setAttribute('aria-valuenow', String(clamped));
+
+        if (pct >= 100) {
+          badge.className = 'badge badge-expense budget-badge';
+          badge.innerHTML = `${svgAlert} Over Budget`;
+          fill.className = 'progress-fill fill-expense';
+          track.setAttribute('aria-valuetext', `${pct}% over budget (${formatCents(spent)} of ${formatCents(limitCents)})`);
+        } else if (pct >= 80) {
+          badge.className = 'badge badge-warning budget-badge';
+          badge.innerHTML = `${svgWarn} Near Limit`;
+          fill.className = 'progress-fill fill-warning';
+          track.setAttribute('aria-valuetext', `${pct}% near limit (${formatCents(spent)} of ${formatCents(limitCents)})`);
+        } else {
+          badge.className = 'badge badge-income budget-badge';
+          badge.innerHTML = `${svgCheck} On Track`;
+          fill.className = 'progress-fill fill-income';
+          track.setAttribute('aria-valuetext', `${pct}% on track (${formatCents(spent)} of ${formatCents(limitCents)})`);
+        }
+      });
+    }
+
+    function getSortImpactCents(row) {
+      return row.dataset.kind === 'transfer' ? 0 : Number(row.dataset.cents);
+    }
+
+    function applyCurrentSort() {
+      const rows = getTxRows();
+      if (activeSort.col === 'date') {
+        rows.sort((a, b) => activeSort.asc ? a.dataset.date.localeCompare(b.dataset.date) : b.dataset.date.localeCompare(a.dataset.date));
+      } else {
+        rows.sort((a, b) => {
+          const diff = activeSort.asc ? getSortImpactCents(a) - getSortImpactCents(b) : getSortImpactCents(b) - getSortImpactCents(a);
+          if (diff !== 0) return diff;
+          return Math.abs(Number(b.dataset.cents)) - Math.abs(Number(a.dataset.cents));
+        });
+      }
+      rows.forEach((r) => txBody.insertBefore(r, txEmptyRow));
+    }
+
+    function syncSelection() {
+      const visibleChecks = getVisibleTxRows().map((r) => r.querySelector('.tx-check')).filter(Boolean);
+      const checkedVisible = visibleChecks.filter((c) => c.checked).length;
+      deleteSelectedBtn.hidden = checkedVisible === 0;
+      deleteSelectedBtn.disabled = checkedVisible === 0;
+      deleteSelectedBtn.textContent = checkedVisible > 0 ? `Delete Selected (${checkedVisible})` : 'Delete Selected';
+      selectAllRows.disabled = visibleChecks.length === 0;
+      selectAllRows.checked = visibleChecks.length > 0 && checkedVisible === visibleChecks.length;
+      selectAllRows.indeterminate = checkedVisible > 0 && checkedVisible < visibleChecks.length;
+
+      const hasMobileSel = checkedVisible > 0;
+      const isWorkspace = !panelWorkspace.hidden;
+      mobileCtaBar.hidden = !isWorkspace || !hasMobileSel;
+      mobileAddFab.hidden = !isWorkspace || hasMobileSel || topbarCtaVisible;
+      mobileSelCount.textContent = `${checkedVisible} selected`;
+      mobileDeleteSelBtn.textContent = `Delete (${checkedVisible})`;
+    }
+
+    function syncFilterCategories() {
+      const kind = filterKind.value;
+      const prev = filterCategory.value;
+      if (kind === 'income' || kind === 'expense') {
+        const opts = CATEGORY_OPTIONS[kind];
+        filterCategory.innerHTML = '<option value="all">All Categories</option>';
+        opts.forEach((cat) => {
+          const opt = document.createElement('option');
+          opt.value = cat;
+          opt.textContent = cat;
+          filterCategory.appendChild(opt);
+        });
+        filterCategory.value = opts.includes(prev) ? prev : 'all';
+        filterCategory.hidden = false;
+      } else {
+        filterCategory.value = 'all';
+        filterCategory.hidden = true;
+      }
+    }
+    syncFilterCategories();
+
+    function applyFilters(silent = false) {
+      const q = searchInput.value.trim().toLowerCase();
+      const kindVal = filterKind.value;
+      const catVal = filterCategory.hidden ? 'all' : filterCategory.value;
+      const acctVal = filterAccount.value;
+      const dateVal = filterDateRange.value;
+      const hasActiveFilters = q.length > 0 || kindVal !== 'all' || catVal !== 'all' || acctVal !== 'all' || dateVal !== 'all';
+      clearSearchBtn.hidden = q.length === 0;
+      searchKbdHint.hidden = q.length > 0;
+      clearFiltersBtn.hidden = !hasActiveFilters;
+
+      const chipParts = [];
+      if (catVal !== 'all') chipParts.push(catVal);
+      else if (kindVal !== 'all') chipParts.push(filterKind.options[filterKind.selectedIndex].text);
+      if (acctVal !== 'all') chipParts.push(acctVal);
+      if (dateVal !== 'all') chipParts.push(filterDateRange.options[filterDateRange.selectedIndex].text);
+      if (chipParts.length > 0) {
+        activeFilterChip.textContent = `Filtered: ${chipParts.join(' \u00B7 ')} \u00D7`;
+        activeFilterChip.hidden = false;
+      } else {
+        activeFilterChip.hidden = true;
+      }
+
+      let visibleCount = 0;
+      getTxRows().forEach((row) => {
+        const text = row.textContent.toLowerCase();
+        const accounts = (row.dataset.accounts || '').split(',').map((s) => s.trim());
+        const matchQ = !q || text.includes(q);
+        const matchK = kindVal === 'all' || row.dataset.kind === kindVal;
+        const matchC = catVal === 'all' || row.dataset.type === catVal;
+        const matchA = acctVal === 'all' || accounts.includes(acctVal);
+        const d = row.dataset.date;
+        const matchD = dateVal === 'all'
+          || (dateVal === 'recent' && d >= '2026-12-04')
+          || (dateVal === 'earlier' && d <= '2026-12-03');
+        const show = matchQ && matchK && matchC && matchA && matchD;
+        row.hidden = !show;
+        if (!show) {
+          const cb = row.querySelector('.tx-check');
+          if (cb) cb.checked = false;
+        } else {
+          visibleCount += 1;
+        }
+      });
+
+      document.querySelectorAll('.budget-card[data-budget-cat]').forEach((card) => {
+        card.classList.toggle('is-filtered', card.dataset.budgetCat === catVal);
+      });
+      document.querySelectorAll('.account-card[data-account-filter]').forEach((card) => {
+        card.classList.toggle('is-filtered', card.dataset.accountFilter === acctVal);
+      });
+
+      exportCsvBtn.disabled = visibleCount === 0;
+      exportCsvBtn.textContent = hasActiveFilters && visibleCount > 0 ? `Export CSV (${visibleCount})` : 'Export CSV';
+
+      if (visibleCount === 0) {
+        txEmptyRow.hidden = false;
+        if (hasActiveFilters) {
+          emptyMode = 'filtered';
+          txEmptyText.textContent = 'No transactions match the current filters.';
+          txEmptyActionBtn.textContent = 'Clear Filters';
+          txEmptyActionBtn.className = 'btn btn-secondary';
+        } else {
+          emptyMode = 'empty';
+          txEmptyText.textContent = 'No transactions yet. Record your first income, expense, or transfer.';
+          txEmptyActionBtn.textContent = '+ Add Transaction';
+          txEmptyActionBtn.className = 'btn btn-primary';
+        }
+      } else {
+        txEmptyRow.hidden = true;
+      }
+
+      const countText = `${visibleCount} transaction${visibleCount === 1 ? '' : 's'} shown`;
+      txCountMeta.textContent = `${countText} · Click or tap any row to edit`;
+      if (!silent) liveStatus.textContent = countText;
+      syncSelection();
+    }
+
+    searchInput.addEventListener('input', () => applyFilters(false));
+    filterKind.addEventListener('change', () => {
+      syncFilterCategories();
+      applyFilters(false);
+    });
+    filterCategory.addEventListener('change', () => applyFilters(false));
+    filterAccount.addEventListener('change', () => applyFilters(false));
+    filterDateRange.addEventListener('change', () => applyFilters(false));
+    clearSearchBtn.addEventListener('click', () => {
+      searchInput.value = '';
+      applyFilters(false);
+      searchInput.focus();
+    });
+
+    function clearAllFilters() {
+      searchInput.value = '';
+      filterKind.value = 'all';
+      syncFilterCategories();
+      filterAccount.value = 'all';
+      filterDateRange.value = 'all';
+      applyFilters(true);
+      showToast('Filters cleared.');
+    }
+    activeFilterChip.addEventListener('click', clearAllFilters);
+    clearFiltersBtn.addEventListener('click', clearAllFilters);
+    txEmptyActionBtn.addEventListener('click', (e) => {
+      if (emptyMode === 'filtered') clearAllFilters();
+      else openAddTransactionModal(e.currentTarget);
+    });
+
+    selectAllRows.addEventListener('change', () => {
+      getVisibleTxRows().forEach((row) => {
+        const cb = row.querySelector('.tx-check');
+        if (cb) cb.checked = selectAllRows.checked;
+      });
+      syncSelection();
+    });
+    txBody.addEventListener('change', (e) => {
+      if (e.target.classList.contains('tx-check')) syncSelection();
+    });
+
+    /* Account Balances & Budget Cards Interactive Drill-Down */
+    document.getElementById('accountsStrip').addEventListener('click', (e) => {
+      const card = e.target.closest('.account-card[data-account-filter]');
+      if (!card) return;
+      const acct = card.dataset.accountFilter;
+      filterAccount.value = filterAccount.value === acct ? 'all' : acct;
+      applyFilters(false);
+      document.getElementById('transactions').scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    });
+
+    document.getElementById('budgetGrid').addEventListener('click', (e) => {
+      const card = e.target.closest('.budget-card[data-budget-cat]');
+      if (!card) return;
+      const cat = card.dataset.budgetCat;
+      if (filterKind.value === 'expense' && filterCategory.value === cat) {
+        filterKind.value = 'all';
+        syncFilterCategories();
+      } else {
+        filterKind.value = 'expense';
+        syncFilterCategories();
+        filterCategory.value = cat;
+      }
+      applyFilters(false);
+      document.getElementById('transactions').scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    });
+
+    /* Click-to-Edit Transaction Row (preserves text selection) */
+    txBody.addEventListener('click', (e) => {
+      if (e.target.closest('.check-cell')) return;
+      if (window.getSelection && window.getSelection().toString().trim().length > 0) return;
+      const row = e.target.closest('tr.tx-row');
+      if (!row) return;
+      const trigger = row.querySelector('.desc-btn') || row;
+      openEditTransactionModal(row, trigger);
+    });
+
+    /* Safe CSV Export (neutralizes formula-injection prefixes) */
+    function sanitizeCsvCell(v) {
+      const s = String(v).trim();
+      const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+      return `"${safe.replace(/"/g, '""')}"`;
+    }
+
+    exportCsvBtn.addEventListener('click', () => {
+      const visible = getVisibleTxRows();
+      if (visible.length === 0) return;
+      const lines = ['Date,Description,Category,Account,Amount'];
+      visible.forEach((row) => {
+        const amtNum = (Number(row.dataset.cents) / 100).toFixed(2);
+        const cols = [
+          sanitizeCsvCell(row.querySelector('.date-cell').textContent),
+          sanitizeCsvCell(row.querySelector('.desc-btn').textContent),
+          sanitizeCsvCell(row.dataset.type),
+          sanitizeCsvCell(row.querySelector('.acct-cell').textContent),
+          amtNum
+        ];
+        lines.push(cols.join(','));
+      });
+      const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'transactions.csv';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast(`Exported ${visible.length} transaction${visible.length === 1 ? '' : 's'} to transactions.csv.`);
+    });
+
+    /* Add & Edit Transaction Modal */
+    function syncModalFieldsForType(selectedCategory = null) {
+      const kind = modalType.value;
+      const opts = CATEGORY_OPTIONS[kind];
+      modalCategory.innerHTML = '';
+      opts.forEach((cat) => {
+        const opt = document.createElement('option');
+        opt.value = cat;
+        opt.textContent = cat;
+        modalCategory.appendChild(opt);
+      });
+      if (selectedCategory && opts.includes(selectedCategory)) modalCategory.value = selectedCategory;
+      const isTransfer = kind === 'transfer';
+      modalCategoryGroup.hidden = isTransfer;
+      modalAccountGroup.hidden = isTransfer;
+      modalTransferGroup.hidden = !isTransfer;
+      modalTransferError.hidden = true;
+      modalToAccount.removeAttribute('aria-invalid');
+      modalToAccount.classList.remove('input-error');
+      updateModalBudgetHint();
+      updateModalAccountHints();
+    }
+
+    function updateModalAccountHints() {
+      const acct = modalAccount.value;
+      const bal = currentAccountCents[acct] ?? 0;
+      modalAccountHint.textContent = `${acct}: ${formatCents(bal)} available`;
+      modalTransferHint.textContent = `Chase Checking (${formatCents(currentAccountCents['Chase Checking'])}) \u00B7 Ally Savings (${formatCents(currentAccountCents['Ally Savings'])}). Transfers are excluded from expenses.`;
+    }
+
+    function updateModalBudgetHint() {
+      if (modalType.value !== 'expense') {
+        modalBudgetHint.hidden = true;
+        return;
+      }
+      const cat = modalCategory.value;
+      const limit = BUDGET_LIMITS[cat];
+      if (!limit) {
+        modalBudgetHint.hidden = true;
+        return;
+      }
+      let spent = 0;
+      getTxRows().forEach((row) => {
+        if (row !== editingRow && row.dataset.kind === 'expense' && row.dataset.type === cat) {
+          spent += Math.abs(Number(row.dataset.cents));
+        }
+      });
+      const enteredCents = parseAmountToCents(modalAmount.value);
+      const projected = spent + (Number.isFinite(enteredCents) && enteredCents > 0 ? enteredCents : 0);
+      const diff = limit - projected;
+      modalBudgetHint.hidden = false;
+      if (diff >= 0) {
+        modalBudgetHint.textContent = `${cat}: ${formatCents(diff)} remaining of ${formatCents(limit)} budget`;
+      } else {
+        modalBudgetHint.textContent = `${cat}: ${formatCents(Math.abs(diff))} over ${formatCents(limit)} budget`;
+      }
+    }
+
+    syncModalFieldsForType();
+    modalType.addEventListener('change', () => syncModalFieldsForType());
+    modalCategory.addEventListener('change', updateModalBudgetHint);
+    modalAccount.addEventListener('change', updateModalAccountHints);
+
+    [modalFromAccount, modalToAccount].forEach((sel) => sel.addEventListener('change', () => {
+      if (modalFromAccount.value !== modalToAccount.value) {
+        modalTransferError.hidden = true;
+        modalToAccount.setAttribute('aria-invalid', 'false');
+        modalToAccount.classList.remove('input-error');
+      }
+    }));
+    function isValidDecDate(dateVal) {
+      return /^\d{4}-\d{2}-\d{2}$/.test(dateVal) && dateVal >= '2026-12-01' && dateVal <= '2026-12-31';
+    }
+
+    function getAmountErrorMessage(raw) {
+      const trimmed = raw.trim();
+      if (!trimmed) return 'Please enter an amount.';
+      if (trimmed.startsWith('-')) return 'Amount must be positive (use Type to choose Expense).';
+      if (!moneyRe.test(trimmed)) return 'Enter a valid USD amount with up to 2 decimal places (e.g. 64.50).';
+      const cents = parseAmountToCents(trimmed);
+      if (!Number.isFinite(cents)) return 'Amount cannot exceed $999,999,999.99.';
+      if (cents <= 0) return 'Amount must be greater than $0.00.';
+      return '';
+    }
+
+    function validateModalDate() {
+      const ok = isValidDecDate(modalDate.value);
+      modalDate.setAttribute('aria-invalid', ok ? 'false' : 'true');
+      modalDate.classList.toggle('input-error', !ok);
+      modalDateError.hidden = ok;
+      return ok;
+    }
+    function validateModalDesc() {
+      const ok = modalDesc.value.trim().length > 0;
+      modalDesc.setAttribute('aria-invalid', ok ? 'false' : 'true');
+      modalDesc.classList.toggle('input-error', !ok);
+      modalDescError.hidden = ok;
+      return ok;
+    }
+    function validateModalAmount() {
+      const err = getAmountErrorMessage(modalAmount.value);
+      const ok = !err;
+      if (!ok) modalAmountError.textContent = err;
+      modalAmount.setAttribute('aria-invalid', ok ? 'false' : 'true');
+      modalAmount.classList.toggle('input-error', !ok);
+      modalAmountError.hidden = ok;
+      return ok;
+    }
+
+    modalDate.addEventListener('input', validateModalDate);
+    modalDate.addEventListener('blur', validateModalDate);
+    modalDesc.addEventListener('input', () => {
+      if (modalDesc.value.trim().length > 0) validateModalDesc();
+    });
+    modalDesc.addEventListener('blur', validateModalDesc);
+    modalAmount.addEventListener('input', () => {
+      updateModalBudgetHint();
+      if (!getAmountErrorMessage(modalAmount.value)) validateModalAmount();
+    });
+    modalAmount.addEventListener('blur', validateModalAmount);
+
+    function clearModalValidation() {
+      [modalDate, modalToAccount, modalDesc, modalAmount].forEach((el) => {
+        el.removeAttribute('aria-invalid');
+        el.classList.remove('input-error');
+      });
+      [modalDateError, modalTransferError, modalDescError, modalAmountError].forEach((el) => { el.hidden = true; });
+    }
+
+    function openAddTransactionModal(triggerEl) {
+      editingRow = null;
+      addTxForm.reset();
+      addTxTitle.textContent = 'Add Transaction';
+      addTxSubtitle.textContent = 'Record a new income, expense, or internal transfer entry.';
+      confirmAddBtn.textContent = 'Save Transaction';
+      modalDeleteBtn.hidden = true;
+      modalType.value = 'expense';
+      modalDate.value = '2026-12-05';
+      modalFromAccount.value = 'Chase Checking';
+      modalToAccount.value = 'Ally Savings';
+      syncModalFieldsForType('Groceries');
+      clearModalValidation();
+      updateModalBudgetHint();
+      initialFormSnapshot = getTxFormSnapshot();
+      openModal(addTxModal, triggerEl);
+    }
+
+    function openEditTransactionModal(row, triggerEl) {
+      editingRow = row;
+      addTxTitle.textContent = 'Edit Transaction';
+      addTxSubtitle.textContent = 'Update details below; KPIs and Monthly Budgets recalculate immediately.';
+      confirmAddBtn.textContent = 'Update Transaction';
+      modalDeleteBtn.hidden = false;
+      const kind = row.dataset.kind;
+      modalType.value = kind;
+      syncModalFieldsForType(row.dataset.type);
+      modalDate.value = row.dataset.date;
+      if (kind === 'transfer') {
+        const [fromAcc, toAcc] = (row.dataset.accounts || 'Chase Checking,Ally Savings').split(',');
+        modalFromAccount.value = fromAcc.trim();
+        modalToAccount.value = (toAcc || 'Ally Savings').trim();
+      } else {
+        modalAccount.value = row.dataset.accounts;
+      }
+      modalDesc.value = row.querySelector('.desc-btn').textContent.trim();
+      modalAmount.value = (Math.abs(Number(row.dataset.cents)) / 100).toFixed(2);
+      clearModalValidation();
+      updateModalBudgetHint();
+      initialFormSnapshot = getTxFormSnapshot();
+      openModal(addTxModal, triggerEl);
+    }
+
+    [addTxBtn, mobileAddFab].forEach((el) => el.addEventListener('click', (e) => openAddTransactionModal(e.currentTarget)));
+    document.getElementById('helpBtn').addEventListener('click', (e) => openModal(helpModal, e.currentTarget));
+
+    const iconMap = { income: svgUp, expense: svgDown, transfer: svgTransfer };
+
+    function populateRow(tr, { kind, cat, dateVal, acctData, acctLabel, signedCents, desc, displayAmt, numClass }) {
+      tr.className = 'tx-row';
+      tr.dataset.type = cat;
+      tr.dataset.kind = kind;
+      tr.dataset.accounts = acctData;
+      tr.dataset.date = dateVal;
+      tr.dataset.cents = String(signedCents);
+      tr.innerHTML = `
+        <td class="check-cell"><label class="check-hit"><input class="row-check tx-check" type="checkbox" /></label></td>
+        <td class="date-cell"></td>
+        <td class="desc-cell"><button class="desc-btn" type="button"></button></td>
+        <td class="cat-cell"><span class="cat-tag cat-${kind}">${iconMap[kind]}</span></td>
+        <td class="acct-cell"></td>
+        <td class="num ${numClass}">${displayAmt}</td>
+      `;
+      tr.querySelector('.tx-check').setAttribute('aria-label', `Select ${desc}`);
+      tr.querySelector('.date-cell').textContent = formatDisplayDate(dateVal);
+      const descBtn = tr.querySelector('.desc-btn');
+      descBtn.textContent = desc;
+      descBtn.insertAdjacentHTML('beforeend', '<svg class="desc-edit-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>');
+      descBtn.setAttribute('aria-label', `Edit ${desc}`);
+      tr.querySelector('.cat-tag').append(` ${cat}`);
+      tr.querySelector('.acct-cell').textContent = acctLabel;
+    }
+
+    addTxForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const kind = modalType.value;
+      const cat = kind === 'transfer' ? 'Transfer' : modalCategory.value;
+      const dateVal = modalDate.value;
+      const desc = modalDesc.value.trim();
+      const cents = parseAmountToCents(modalAmount.value);
+
+      const dateOk = isValidDecDate(dateVal);
+      const transferOk = kind !== 'transfer' || modalFromAccount.value !== modalToAccount.value;
+      const descOk = desc.length > 0;
+      const amountErrMsg = getAmountErrorMessage(modalAmount.value);
+      const amtOk = !amountErrMsg;
+
+      modalDate.setAttribute('aria-invalid', dateOk ? 'false' : 'true');
+      modalDate.classList.toggle('input-error', !dateOk);
+      modalDateError.hidden = dateOk;
+
+      modalToAccount.setAttribute('aria-invalid', transferOk ? 'false' : 'true');
+      modalToAccount.classList.toggle('input-error', !transferOk);
+      modalTransferError.hidden = transferOk;
+
+      modalDesc.setAttribute('aria-invalid', descOk ? 'false' : 'true');
+      modalDesc.classList.toggle('input-error', !descOk);
+      modalDescError.hidden = descOk;
+
+      if (!amtOk) modalAmountError.textContent = amountErrMsg;
+
+      modalAmount.setAttribute('aria-invalid', amtOk ? 'false' : 'true');
+      modalAmount.classList.toggle('input-error', !amtOk);
+      modalAmountError.hidden = amtOk;
+
+      if (!dateOk) { modalDate.focus(); return; }
+      if (!transferOk) { modalToAccount.focus(); return; }
+      if (!descOk) { modalDesc.focus(); return; }
+      if (!amtOk) { modalAmount.focus(); return; }
+
+      const acctData = kind === 'transfer' ? `${modalFromAccount.value},${modalToAccount.value}` : modalAccount.value;
+      const acctLabel = kind === 'transfer' ? `${modalFromAccount.value} \u2192 ${modalToAccount.value}` : modalAccount.value;
+      const signedCents = kind === 'expense' ? -cents : cents;
+      const formatted = formatCents(cents);
+      const displayAmt = kind === 'income' ? `+${formatted}` : (kind === 'expense' ? `-${formatted}` : formatted);
+      const numClass = kind === 'income' ? 'income-text' : (kind === 'expense' ? 'expense-text' : 'transfer-text');
+
+      const wasEdit = Boolean(editingRow);
+      const targetRow = editingRow || document.createElement('tr');
+      populateRow(targetRow, { kind, cat, dateVal, acctData, acctLabel, signedCents, desc, displayAmt, numClass });
+      if (!wasEdit) txBody.insertBefore(targetRow, txBody.firstChild);
+      editingRow = null;
+
+      applyCurrentSort();
+      recalculateLiveMetrics();
+      closeAllModals(true, true);
+      applyFilters(true);
+      const hiddenNote = targetRow.hidden ? ' (hidden by active filters)' : '';
+      showToast(`${wasEdit ? 'Updated' : 'Added'} "${desc}" (${displayAmt})${hiddenNote}.`);
+    });
+
+    /* Delete Confirmation + Post-Delete Focus to Undo Button */
+    let pendingDeleteRows = [];
+
+    function openDeleteConfirmation(rows, triggerEl, returnEditRow = null) {
+      if (rows.length === 0) return;
+      pendingDeleteRows = rows;
+      deleteList.innerHTML = '';
+      rows.forEach((row) => {
+        const li = document.createElement('li');
+        const name = document.createElement('span');
+        name.textContent = row.querySelector('.desc-btn').textContent;
+        const amt = document.createElement('span');
+        amt.className = 'mono-num';
+        amt.textContent = row.querySelector('.num').textContent;
+        li.append(name, amt);
+        deleteList.appendChild(li);
+      });
+      document.getElementById('deleteTitle').textContent = rows.length === 1
+        ? 'Delete Transaction?'
+        : `Delete ${rows.length} Selected Transactions?`;
+      document.getElementById('deleteSummary').textContent = `Remove ${rows.length} selected transaction${rows.length === 1 ? '' : 's'}? You can undo within 9 seconds (or press ${UNDO_SHORTCUT}).`;
+      openModal(deleteModal, triggerEl);
+      deleteReturnRow = returnEditRow;
+    }
+
+    deleteSelectedBtn.addEventListener('click', (e) => {
+      const selectedRows = getVisibleTxRows().filter((r) => r.querySelector('.tx-check')?.checked);
+      openDeleteConfirmation(selectedRows, e.currentTarget);
+    });
+
+    mobileDeleteSelBtn.addEventListener('click', (e) => {
+      const selectedRows = getVisibleTxRows().filter((r) => r.querySelector('.tx-check')?.checked);
+      openDeleteConfirmation(selectedRows, e.currentTarget);
+    });
+
+    mobileClearSelBtn.addEventListener('click', () => {
+      getVisibleTxRows().forEach((r) => {
+        const cb = r.querySelector('.tx-check');
+        if (cb) cb.checked = false;
+      });
+      syncSelection();
+    });
+
+    modalDeleteBtn.addEventListener('click', () => {
+      if (!editingRow) return;
+      const rowToDelete = editingRow;
+      editingRow = null;
+      openDeleteConfirmation([rowToDelete], lastFocusedTrigger, rowToDelete);
+    });
+
+    document.getElementById('confirmDeleteBtn').addEventListener('click', () => {
+      deleteReturnRow = null;
+      deletedRowsCache = pendingDeleteRows.map((row) => {
+        const cb = row.querySelector('.tx-check');
+        if (cb) cb.checked = false;
+        row.remove();
+        return row;
+      });
+      pendingDeleteRows = [];
+      closeAllModals(false, true);
+      recalculateLiveMetrics();
+      applyFilters(true);
+      showUndoToast(`${deletedRowsCache.length} transaction${deletedRowsCache.length === 1 ? '' : 's'} deleted.`, true);
+    });
+
+    function undoLastDeletion() {
+      if (deletedRowsCache.length === 0) return;
+      deletedRowsCache.forEach((row) => txBody.insertBefore(row, txEmptyRow));
+      const restoredCount = deletedRowsCache.length;
+      hideUndoToast(true);
+      applyCurrentSort();
+      recalculateLiveMetrics();
+      applyFilters(true);
+      liveStatus.textContent = `Restored ${restoredCount} transaction${restoredCount === 1 ? '' : 's'}.`;
+    }
+    toastUndoBtn.addEventListener('click', undoLastDeletion);
+
+    document.querySelectorAll('.modal-close').forEach((el) => el.addEventListener('click', () => closeAllModals()));
+
+    /* Keyboard Shortcuts + Focus Trap */
+    document.addEventListener('keydown', (e) => {
+      const trapContainer = activeModal || (drawerOpen ? sidebar : null);
+      if (trapContainer && e.key === 'Tab') {
+        const focusables = getFocusable(trapContainer);
+        if (focusables.length > 0) {
+          const first = focusables[0];
+          const last = focusables[focusables.length - 1];
+          if (e.shiftKey && document.activeElement === first) {
+            e.preventDefault();
+            last.focus();
+          } else if (!e.shiftKey && document.activeElement === last) {
+            e.preventDefault();
+            first.focus();
+          }
+        }
+        return;
+      }
+
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 'z' || e.key === 'Z') && !activeModal && deletedRowsCache.length > 0 && !undoToast.hidden) {
+        e.preventDefault();
+        undoLastDeletion();
+        return;
+      }
+
+      if (e.key === 'Escape') {
+        if (activeModal) closeAllModals();
+        else if (drawerOpen) setDrawer(false, true);
+        else if (document.activeElement === searchInput) searchInput.blur();
+        return;
+      }
+
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+      const tag = document.activeElement ? document.activeElement.tagName : '';
+      const inField = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+      if (!inField && !activeModal && !drawerOpen && e.key === '/') {
+        e.preventDefault();
+        setActiveView('workspace', 'transactions');
+        searchInput.focus();
+      } else if (!inField && !activeModal && !drawerOpen && (e.key === 'n' || e.key === 'N')) {
+        e.preventDefault();
+        setActiveView('workspace');
+        openAddTransactionModal(addTxBtn);
+      } else if (!inField && !activeModal && !drawerOpen && e.key === '?') {
+        e.preventDefault();
+        openModal(helpModal, document.getElementById('helpBtn'));
+      }
+    });
+
+    /* Sorting with live-region announcement */
+    document.getElementById('sortDateBtn').addEventListener('click', () => {
+      activeSort = { col: 'date', asc: activeSort.col === 'date' ? !activeSort.asc : false };
+      applyCurrentSort();
+      thDate.setAttribute('aria-sort', activeSort.asc ? 'ascending' : 'descending');
+      thAmount.setAttribute('aria-sort', 'none');
+      sortDateIcon.innerHTML = activeSort.asc ? sortAscPath : sortDescPath;
+      sortAmountIcon.innerHTML = sortNonePath;
+      liveStatus.textContent = `Sorted by date, ${activeSort.asc ? 'ascending' : 'descending'}.`;
+    });
+
+    document.getElementById('sortAmountBtn').addEventListener('click', () => {
+      activeSort = { col: 'amount', asc: activeSort.col === 'amount' ? !activeSort.asc : false };
+      applyCurrentSort();
+      thAmount.setAttribute('aria-sort', activeSort.asc ? 'ascending' : 'descending');
+      thDate.setAttribute('aria-sort', 'none');
+      sortAmountIcon.innerHTML = activeSort.asc ? sortAscPath : sortDescPath;
+      sortDateIcon.innerHTML = sortNonePath;
+      liveStatus.textContent = `Sorted by amount (inflows, transfers, outflows), ${activeSort.asc ? 'ascending' : 'descending'}.`;
+    });
+
+    /* Initial live sync */
+    recalculateLiveMetrics();
+
+    /* Copy CSS */
+    copyBtn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(cssExport.textContent);
+        copyBtn.textContent = 'Copied!';
+        liveStatus.textContent = 'CSS variables copied to clipboard.';
+      } catch {
+        cssPanel.hidden = false;
+        toggleCssBtn.setAttribute('aria-expanded', 'true');
+        const range = document.createRange();
+        range.selectNodeContents(cssExport);
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+        copyBtn.textContent = 'CSS Selected';
+        liveStatus.textContent = 'Clipboard access unavailable; CSS code selected for manual copy.';
+      }
+      setTimeout(() => { copyBtn.textContent = 'Copy CSS'; }, 1800);
+    });
+  </script>
 </body>
 </html>

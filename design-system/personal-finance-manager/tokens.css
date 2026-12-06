@@ -1,18 +1,20 @@
-/* Design Tokens - Auto-generated */
-/* Do not edit directly - modify tokens.json instead */
+/* Design Tokens - Personal Finance Manager (Light & Dark Modes) */
+/* Source of truth: tokens.json & MASTER.md */
 
-/* === PRIMITIVES === */
+/* === SEMANTIC (LIGHT MODE — DEFAULT) === */
 :root {
+  color-scheme: light;
+  accent-color: var(--color-accent);
+  caret-color: var(--color-accent);
+  scrollbar-color: var(--color-input-border) transparent;
+  scrollbar-width: thin;
 
-}
-
-/* === SEMANTIC === */
-:root {
+  /* Core */
   --color-primary: #0F172A;
   --color-on-primary: #FFFFFF;
   --color-secondary: #1E3A8A;
   --color-on-secondary: #FFFFFF;
-  --color-accent: #A16207;
+  --color-accent: #1D4ED8;
   --color-on-accent: #FFFFFF;
   --color-background: #F8FAFC;
   --color-foreground: #020617;
@@ -21,11 +23,44 @@
   --color-muted: #E8ECF1;
   --color-muted-foreground: #475569;
   --color-border: #E2E8F0;
+  --color-input-border: #64748B;
   --color-destructive: #DC2626;
   --color-on-destructive: #FFFFFF;
-  --color-ring: #0F172A;
+  --color-ring: #1D4ED8;
+  --color-selection: rgba(29, 78, 216, 0.16);
+
+  /* Finance Semantic */
+  --color-income: #047857;
+  --color-income-subtle: #ECFDF5;
+  --color-expense: #B91C1C;
+  --color-expense-subtle: #FEF2F2;
+  --color-warning: #B45309;
+  --color-warning-subtle: #FFFBEB;
+  --color-transfer: #1D4ED8;
+  --color-transfer-subtle: #EFF6FF;
+
+  /* Data Visualization (Recharts) */
+  --color-chart-1: #1D4ED8;
+  --color-chart-2: #047857;
+  --color-chart-3: #B45309;
+  --color-chart-4: #6D28D9;
+  --color-chart-5: #0F766E;
+  --color-chart-grid: #E2E8F0;
+
+  /* Typography */
   --font-heading: "IBM Plex Sans", sans-serif;
   --font-body: "IBM Plex Sans", sans-serif;
+  --font-mono: "IBM Plex Mono", monospace;
+
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-base: 14px;
+  --text-md: 15px;
+  --text-lg: 18px;
+  --text-xl: 24px;
+  --text-2xl: 26px;
+
+  /* Spacing */
   --space-xs: 4px;
   --space-sm: 8px;
   --space-md: 16px;
@@ -33,9 +68,76 @@
   --space-xl: 32px;
   --space-2xl: 48px;
   --space-3xl: 64px;
+
+  /* Radius */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 16px;
+  --radius-full: 9999px;
+
+  /* Shadows */
+  --shadow-sm: 0 1px 2px rgba(2, 6, 23, 0.05);
+  --shadow-md: 0 4px 6px rgba(2, 6, 23, 0.08);
+  --shadow-lg: 0 10px 15px rgba(2, 6, 23, 0.1);
+  --shadow-xl: 0 20px 25px rgba(2, 6, 23, 0.15);
 }
 
-/* === COMPONENTS === */
-:root {
+/* === SEMANTIC (DARK MODE) === */
+[data-theme="dark"],
+.dark {
+  color-scheme: dark;
 
+  /* Core */
+  --color-primary: #F8FAFC;
+  --color-on-primary: #0F172A;
+  --color-secondary: #60A5FA;
+  --color-on-secondary: #0F172A;
+  --color-accent: #2563EB;
+  --color-on-accent: #FFFFFF;
+  --color-background: #0B1120;
+  --color-foreground: #F8FAFC;
+  --color-card: #131C31;
+  --color-card-foreground: #F8FAFC;
+  --color-muted: #1E293B;
+  --color-muted-foreground: #94A3B8;
+  --color-border: #334155;
+  --color-input-border: #64748B;
+  --color-destructive: #DC2626;
+  --color-on-destructive: #FFFFFF;
+  --color-ring: #60A5FA;
+  --color-selection: rgba(96, 165, 250, 0.28);
+
+  /* Finance Semantic */
+  --color-income: #34D399;
+  --color-income-subtle: rgba(16, 185, 129, 0.14);
+  --color-expense: #F87171;
+  --color-expense-subtle: rgba(239, 68, 68, 0.14);
+  --color-warning: #FBBF24;
+  --color-warning-subtle: rgba(245, 158, 11, 0.14);
+  --color-transfer: #60A5FA;
+  --color-transfer-subtle: rgba(59, 130, 246, 0.14);
+
+  /* Data Visualization (Recharts) */
+  --color-chart-1: #60A5FA;
+  --color-chart-2: #34D399;
+  --color-chart-3: #FBBF24;
+  --color-chart-4: #A78BFA;
+  --color-chart-5: #2DD4BF;
+  --color-chart-grid: #334155;
+
+  /* Shadows */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 4px 8px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 10px 20px rgba(0, 0, 0, 0.5);
+  --shadow-xl: 0 20px 30px rgba(0, 0, 0, 0.6);
+}
+
+::selection {
+  background: var(--color-selection);
+  color: var(--color-foreground);
+}
+
+a {
+  text-underline-offset: 0.18em;
 }
