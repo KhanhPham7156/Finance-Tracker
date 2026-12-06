@@ -50,8 +50,9 @@ out/
 .turbo/
 *.local
 
-### Impeccable runtime ###
+### Impeccable ###
 **/.impeccable/
+.agents/skills/impeccable/
 
 ### Python / Skill scripts ###
 __pycache__/
