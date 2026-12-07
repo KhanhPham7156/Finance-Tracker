@@ -4,9 +4,41 @@ import { persist } from 'zustand/middleware';
 export interface AuthUser {
   id: number;
   email: string;
+  username?: string;
   fullName?: string;
+  phoneNumber?: string;
+  avatarUrl?: string;
+  defaultCurrency?: string;
+  /** @deprecated Prefer `defaultCurrency`; retained for backward compatibility. */
   currency?: string;
+  language?: string;
+  timezone?: string;
   role?: string;
+  roles?: string[];
+  emailVerified?: boolean;
+  isActive?: boolean;
+  lastLoginAt?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+function isAdminRoleValue(role: string | undefined): boolean {
+  if (!role) return false;
+  const normalized = role.trim().toUpperCase();
+  return normalized === 'ROLE_ADMIN' || normalized === 'ADMIN';
+}
+
+export function isAdminUser(user: AuthUser | null | undefined): boolean {
+  if (!user) {
+    return false;
+  }
+  if (isAdminRoleValue(user.role)) {
+    return true;
+  }
+  if (Array.isArray(user.roles)) {
+    return user.roles.some((role) => isAdminRoleValue(role));
+  }
+  return false;
 }
 
 interface AuthState {

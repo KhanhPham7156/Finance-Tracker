@@ -118,7 +118,7 @@ Expected: Exit code `0`.
 
 ### Task 3: App Shell, Route Guards & Auth Pages
 
-- [ ] **Task 3 Complete**
+- [x] **Task 3 Complete**
 
 **Files:**
 - Modify: `frontend/src/components/layout/AppLayout.tsx`

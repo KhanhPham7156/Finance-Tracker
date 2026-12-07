@@ -1,31 +1,265 @@
-import { Link } from 'react-router-dom';
-import { Wallet } from 'lucide-react';
+import { useState } from 'react';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useForm } from 'react-hook-form';
+import {
+  AlertCircle,
+  AtSign,
+  Eye,
+  EyeOff,
+  Lock,
+  Mail,
+  Moon,
+  Sun,
+  User,
+  Wallet,
+} from 'lucide-react';
+import { Button, Card, Input } from '@/components/ui';
+import { authApi } from '@/features/auth/api/authApi';
+import {
+  extractApiErrorMessage,
+  registerSchema,
+  type RegisterFormValues,
+} from '@/features/auth/schemas/authSchemas';
+import { useAuthStore } from '@/stores/authStore';
+import { useThemeStore } from '@/stores/themeStore';
+import { useToastStore } from '@/stores/toastStore';
 
 export function RegisterPage() {
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [serverError, setServerError] = useState<string | null>(null);
+
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const setTokens = useAuthStore((state) => state.setTokens);
+  const setUser = useAuthStore((state) => state.setUser);
+  const showToast = useToastStore((state) => state.showToast);
+
+  const theme = useThemeStore((state) => state.theme);
+  const toggleTheme = useThemeStore((state) => state.toggleTheme);
+
+  const navigate = useNavigate();
+
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm<RegisterFormValues>({
+    resolver: zodResolver(registerSchema),
+    mode: 'onBlur',
+    reValidateMode: 'onChange',
+    defaultValues: {
+      fullName: '',
+      username: '',
+      email: '',
+      password: '',
+      confirmPassword: '',
+    },
+  });
+
+  if (isAuthenticated) {
+    return <Navigate to="/" replace />;
+  }
+
+  const onSubmit = async (values: RegisterFormValues) => {
+    setServerError(null);
+    try {
+      await authApi.register({
+        username: values.username,
+        email: values.email,
+        password: values.password,
+        fullName: values.fullName || undefined,
+      });
+
+      try {
+        const loginResponse = await authApi.login({
+          usernameOrEmail: values.username,
+          password: values.password,
+        });
+        setTokens(loginResponse.accessToken, loginResponse.refreshToken);
+        setUser(loginResponse.user);
+        showToast({
+          message: 'Account created. Welcome to Finance Tracker!',
+          variant: 'success',
+        });
+        navigate('/', { replace: true });
+      } catch {
+        showToast({
+          message: 'Account created! Please sign in with your new credentials.',
+          variant: 'success',
+        });
+        navigate('/login', { replace: true });
+      }
+    } catch (error) {
+      setServerError(
+        extractApiErrorMessage(
+          error,
+          'Unable to create your account. Please verify your details and try again.',
+        ),
+      );
+    }
+  };
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
-      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
-        <div className="mb-6 flex items-center gap-2">
-          <Wallet className="h-6 w-6 text-emerald-600" />
-          <h1 className="text-xl font-semibold">Create an account</h1>
-        </div>
-        <p className="text-sm text-slate-600">
-          Register form scaffold — ready to wire up with{' '}
-          <code className="rounded bg-slate-100 px-1 py-0.5 text-xs">
-            POST /api/v1/auth/register
-          </code>
-          .
-        </p>
-        <p className="mt-6 text-center text-sm text-slate-500">
-          Already have an account?{' '}
-          <Link
-            to="/login"
-            className="font-medium text-emerald-600 hover:underline"
-          >
-            Sign in
-          </Link>
-        </p>
+    <div className="relative flex min-h-screen flex-col items-center justify-center bg-background px-4 py-10 text-foreground">
+      <div className="fixed right-4 top-4">
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={toggleTheme}
+          aria-label={
+            theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'
+          }
+          aria-pressed={theme === 'dark'}
+        >
+          {theme === 'dark' ? (
+            <Sun className="size-4" aria-hidden="true" />
+          ) : (
+            <Moon className="size-4" aria-hidden="true" />
+          )}
+        </Button>
       </div>
+
+      <main className="w-full max-w-md">
+        <div className="mb-6 flex flex-col items-center text-center">
+          <div className="mb-3 flex size-11 items-center justify-center rounded-lg bg-accent text-on-accent shadow-sm">
+            <Wallet className="size-5" aria-hidden="true" />
+          </div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+            Create your account
+          </h1>
+          <p className="mt-1.5 text-sm text-muted-foreground">
+            Start tracking accounts, budgets, and cashflow in one place.
+          </p>
+        </div>
+
+        <Card className="p-6 shadow-md sm:p-8">
+          {serverError && (
+            <div
+              role="alert"
+              className="mb-5 flex items-start gap-2.5 rounded-md border border-expense bg-expense-subtle px-3.5 py-3 text-[13px] font-medium text-expense"
+            >
+              <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              <span>{serverError}</span>
+            </div>
+          )}
+
+          <form
+            onSubmit={handleSubmit(onSubmit)}
+            noValidate
+            className="space-y-4"
+          >
+            <Input
+              label="Full name"
+              type="text"
+              autoComplete="name"
+              placeholder="Alex Morgan"
+              leftSlot={<User />}
+              error={errors.fullName?.message}
+              {...register('fullName')}
+            />
+
+            <Input
+              label="Username"
+              type="text"
+              autoComplete="username"
+              placeholder="alex_morgan"
+              required
+              leftSlot={<AtSign />}
+              hint="3 to 100 characters"
+              error={errors.username?.message}
+              {...register('username')}
+            />
+
+            <Input
+              label="Email address"
+              type="email"
+              autoComplete="email"
+              placeholder="alex@example.com"
+              required
+              leftSlot={<Mail />}
+              error={errors.email?.message}
+              {...register('email')}
+            />
+
+            <Input
+              label="Password"
+              type={showPassword ? 'text' : 'password'}
+              autoComplete="new-password"
+              placeholder="At least 6 characters"
+              required
+              leftSlot={<Lock />}
+              error={errors.password?.message}
+              rightSlot={
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  aria-pressed={showPassword}
+                  className="inline-flex size-8 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer"
+                >
+                  {showPassword ? (
+                    <EyeOff className="size-4" aria-hidden="true" />
+                  ) : (
+                    <Eye className="size-4" aria-hidden="true" />
+                  )}
+                </button>
+              }
+              {...register('password')}
+            />
+
+            <Input
+              label="Confirm password"
+              type={showConfirmPassword ? 'text' : 'password'}
+              autoComplete="new-password"
+              placeholder="Re-enter your password"
+              required
+              leftSlot={<Lock />}
+              error={errors.confirmPassword?.message}
+              rightSlot={
+                <button
+                  type="button"
+                  onClick={() => setShowConfirmPassword((prev) => !prev)}
+                  aria-label={
+                    showConfirmPassword
+                      ? 'Hide confirm password'
+                      : 'Show confirm password'
+                  }
+                  aria-pressed={showConfirmPassword}
+                  className="inline-flex size-8 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer"
+                >
+                  {showConfirmPassword ? (
+                    <EyeOff className="size-4" aria-hidden="true" />
+                  ) : (
+                    <Eye className="size-4" aria-hidden="true" />
+                  )}
+                </button>
+              }
+              {...register('confirmPassword')}
+            />
+
+            <Button
+              type="submit"
+              variant="primary"
+              size="md"
+              loading={isSubmitting}
+              className="mt-2 w-full"
+            >
+              {isSubmitting ? 'Creating account...' : 'Create account'}
+            </Button>
+          </form>
+
+          <p className="mt-6 text-center text-sm text-muted-foreground">
+            Already have an account?{' '}
+            <Link
+              to="/login"
+              className="font-semibold text-transfer hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              Sign in
+            </Link>
+          </p>
+        </Card>
+      </main>
     </div>
   );
 }

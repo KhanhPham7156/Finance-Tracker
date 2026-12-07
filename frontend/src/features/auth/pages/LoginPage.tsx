@@ -1,31 +1,203 @@
-import { Link } from 'react-router-dom';
-import { Wallet } from 'lucide-react';
+import { useState } from 'react';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useForm } from 'react-hook-form';
+import {
+  AlertCircle,
+  Eye,
+  EyeOff,
+  Lock,
+  Moon,
+  Sun,
+  User,
+  Wallet,
+} from 'lucide-react';
+import { Button, Card, Input } from '@/components/ui';
+import { authApi } from '@/features/auth/api/authApi';
+import {
+  extractApiErrorMessage,
+  getSafeRedirectPath,
+  loginSchema,
+  type LoginFormValues,
+} from '@/features/auth/schemas/authSchemas';
+import { useAuthStore } from '@/stores/authStore';
+import { useThemeStore } from '@/stores/themeStore';
+import { useToastStore } from '@/stores/toastStore';
+
+interface LocationState {
+  from?: {
+    pathname?: string;
+  };
+}
 
 export function LoginPage() {
+  const [showPassword, setShowPassword] = useState(false);
+  const [serverError, setServerError] = useState<string | null>(null);
+
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const setTokens = useAuthStore((state) => state.setTokens);
+  const setUser = useAuthStore((state) => state.setUser);
+  const showToast = useToastStore((state) => state.showToast);
+
+  const theme = useThemeStore((state) => state.theme);
+  const toggleTheme = useThemeStore((state) => state.toggleTheme);
+
+  const navigate = useNavigate();
+  const location = useLocation();
+  const redirectTo = getSafeRedirectPath(
+    (location.state as LocationState | null)?.from?.pathname,
+  );
+
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm<LoginFormValues>({
+    resolver: zodResolver(loginSchema),
+    mode: 'onBlur',
+    reValidateMode: 'onChange',
+    defaultValues: {
+      usernameOrEmail: '',
+      password: '',
+    },
+  });
+
+  if (isAuthenticated) {
+    return <Navigate to={redirectTo} replace />;
+  }
+
+  const onSubmit = async (values: LoginFormValues) => {
+    setServerError(null);
+    try {
+      const response = await authApi.login({
+        usernameOrEmail: values.usernameOrEmail,
+        password: values.password,
+      });
+      setTokens(response.accessToken, response.refreshToken);
+      setUser(response.user);
+      showToast({
+        message: 'Signed in successfully.',
+        variant: 'success',
+      });
+      navigate(redirectTo, { replace: true });
+    } catch (error) {
+      setServerError(
+        extractApiErrorMessage(
+          error,
+          'Unable to sign in. Please check your credentials and try again.',
+        ),
+      );
+    }
+  };
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
-      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
-        <div className="mb-6 flex items-center gap-2">
-          <Wallet className="h-6 w-6 text-emerald-600" />
-          <h1 className="text-xl font-semibold">Sign in to Finance Tracker</h1>
-        </div>
-        <p className="text-sm text-slate-600">
-          Login form scaffold — ready to wire up with React Hook Form + Zod and{' '}
-          <code className="rounded bg-slate-100 px-1 py-0.5 text-xs">
-            POST /api/v1/auth/login
-          </code>
-          .
-        </p>
-        <p className="mt-6 text-center text-sm text-slate-500">
-          Don&apos;t have an account?{' '}
-          <Link
-            to="/register"
-            className="font-medium text-emerald-600 hover:underline"
-          >
-            Register
-          </Link>
-        </p>
+    <div className="relative flex min-h-screen flex-col items-center justify-center bg-background px-4 py-10 text-foreground">
+      <div className="fixed right-4 top-4">
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={toggleTheme}
+          aria-label={
+            theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'
+          }
+          aria-pressed={theme === 'dark'}
+        >
+          {theme === 'dark' ? (
+            <Sun className="size-4" aria-hidden="true" />
+          ) : (
+            <Moon className="size-4" aria-hidden="true" />
+          )}
+        </Button>
       </div>
+
+      <main className="w-full max-w-md">
+        <div className="mb-6 flex flex-col items-center text-center">
+          <div className="mb-3 flex size-11 items-center justify-center rounded-lg bg-accent text-on-accent shadow-sm">
+            <Wallet className="size-5" aria-hidden="true" />
+          </div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+            Sign in to Finance Tracker
+          </h1>
+          <p className="mt-1.5 text-sm text-muted-foreground">
+            Access your accounts, budgets, and spending analytics.
+          </p>
+        </div>
+
+        <Card className="p-6 shadow-md sm:p-8">
+          {serverError && (
+            <div
+              role="alert"
+              className="mb-5 flex items-start gap-2.5 rounded-md border border-expense bg-expense-subtle px-3.5 py-3 text-[13px] font-medium text-expense"
+            >
+              <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              <span>{serverError}</span>
+            </div>
+          )}
+
+          <form
+            onSubmit={handleSubmit(onSubmit)}
+            noValidate
+            className="space-y-4"
+          >
+            <Input
+              label="Email or username"
+              type="text"
+              autoComplete="username"
+              placeholder="name@example.com or username"
+              required
+              leftSlot={<User />}
+              error={errors.usernameOrEmail?.message}
+              {...register('usernameOrEmail')}
+            />
+
+            <Input
+              label="Password"
+              type={showPassword ? 'text' : 'password'}
+              autoComplete="current-password"
+              placeholder="Enter your password"
+              required
+              leftSlot={<Lock />}
+              error={errors.password?.message}
+              rightSlot={
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  aria-pressed={showPassword}
+                  className="inline-flex size-8 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer"
+                >
+                  {showPassword ? (
+                    <EyeOff className="size-4" aria-hidden="true" />
+                  ) : (
+                    <Eye className="size-4" aria-hidden="true" />
+                  )}
+                </button>
+              }
+              {...register('password')}
+            />
+
+            <Button
+              type="submit"
+              variant="primary"
+              size="md"
+              loading={isSubmitting}
+              className="mt-2 w-full"
+            >
+              {isSubmitting ? 'Signing in...' : 'Sign in'}
+            </Button>
+          </form>
+
+          <p className="mt-6 text-center text-sm text-muted-foreground">
+            Don&apos;t have an account?{' '}
+            <Link
+              to="/register"
+              className="font-semibold text-transfer hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              Create an account
+            </Link>
+          </p>
+        </Card>
+      </main>
     </div>
   );
 }
