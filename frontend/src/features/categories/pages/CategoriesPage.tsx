@@ -1,10 +1,313 @@
-import { PagePlaceholder } from '@/components/ui/PagePlaceholder';
+import { useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import {
+  ArrowDownRight,
+  ArrowUpRight,
+  FolderTree,
+  List,
+  Plus,
+  Search,
+  Tag,
+  X,
+} from 'lucide-react';
+import { Button } from '@/components/ui/Button';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { Input } from '@/components/ui/Input';
+import { SkeletonTableRows } from '@/components/ui/Skeleton';
+import { cn } from '@/lib/cn';
+import type { Category, CategoryType } from '@/types/domain';
+import { categoriesApi } from '../api/categoriesApi';
+import { CategoryModal } from '../components/CategoryModal';
+import { CategoryTreeList } from '../components/CategoryTreeList';
+import { filterCategoryTree } from '../utils/categoryUtils';
+
+type ViewMode = 'tree' | 'flat';
 
 export function CategoriesPage() {
+  const [activeType, setActiveType] = useState<CategoryType>('EXPENSE');
+  const [viewMode, setViewMode] = useState<ViewMode>('tree');
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editingCategory, setEditingCategory] = useState<Category | null>(null);
+  const [initialParent, setInitialParent] = useState<Category | null>(null);
+  const [initialConfirmDelete, setInitialConfirmDelete] = useState(false);
+
+  const isTree = viewMode === 'tree';
+
+  const categoriesQuery = useQuery({
+    queryKey: ['categories', activeType, isTree],
+    queryFn: () =>
+      categoriesApi.getCategories({
+        type: activeType,
+        tree: isTree,
+      }),
+  });
+
+  // Full tree query used by CategoryModal for accurate parent candidates across types and subcategory cascade counts.
+  const allTreeQuery = useQuery({
+    queryKey: ['categories', 'tree'],
+    queryFn: () => categoriesApi.getCategories({ tree: true }),
+  });
+
+  const categories = useMemo(
+    () => categoriesQuery.data ?? [],
+    [categoriesQuery.data],
+  );
+
+  const allTreeCategories = useMemo(
+    () => allTreeQuery.data ?? categories,
+    [allTreeQuery.data, categories],
+  );
+
+  const filteredCategories = useMemo(
+    () => filterCategoryTree(categories, searchQuery),
+    [categories, searchQuery],
+  );
+
+  const handleOpenCreateRoot = () => {
+    setEditingCategory(null);
+    setInitialParent(null);
+    setInitialConfirmDelete(false);
+    setModalOpen(true);
+  };
+
+  const handleOpenAddSubcategory = (parent: Category) => {
+    setEditingCategory(null);
+    setInitialParent(parent);
+    setInitialConfirmDelete(false);
+    setModalOpen(true);
+  };
+
+  const handleOpenEdit = (category: Category) => {
+    setEditingCategory(category);
+    setInitialParent(null);
+    setInitialConfirmDelete(false);
+    setModalOpen(true);
+  };
+
+  const handleOpenDelete = (category: Category) => {
+    setEditingCategory(category);
+    setInitialParent(null);
+    setInitialConfirmDelete(true);
+    setModalOpen(true);
+  };
+
   return (
-    <PagePlaceholder
-      title="Categories"
-      description="Organize income and expense categories (/api/v1/categories)."
-    />
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
+            Categories
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Manage system defaults and custom 2-level income and expense categories.
+          </p>
+        </div>
+
+        <Button
+          variant="primary"
+          size="md"
+          leftIcon={<Plus className="size-4" />}
+          onClick={handleOpenCreateRoot}
+          className="self-start sm:self-auto"
+        >
+          Add Category
+        </Button>
+      </div>
+
+      {/* Controls: Type Tabs + View Toggle + Search */}
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-wrap items-center gap-3">
+          {/* Expense / Income Tabs */}
+          <div
+            role="tablist"
+            aria-label="Category type"
+            className="inline-flex rounded-lg border border-border bg-muted/40 p-1"
+          >
+            {(
+              [
+                {
+                  type: 'EXPENSE',
+                  label: 'Expense',
+                  icon: ArrowDownRight,
+                },
+                {
+                  type: 'INCOME',
+                  label: 'Income',
+                  icon: ArrowUpRight,
+                },
+              ] as const
+            ).map(({ type, label, icon: Icon }) => {
+              const selected = activeType === type;
+              return (
+                <button
+                  key={type}
+                  id={`cat-tab-${type}`}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  aria-controls="categories-panel"
+                  onClick={() => setActiveType(type)}
+                  className={cn(
+                    'inline-flex min-h-11 sm:min-h-8 items-center gap-1.5 rounded-md px-3.5 text-sm font-semibold transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+                    selected
+                      ? type === 'INCOME'
+                        ? 'bg-income-subtle text-income shadow-xs'
+                        : 'bg-expense-subtle text-expense shadow-xs'
+                      : 'text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  <Icon className="size-4" aria-hidden="true" />
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Tree / Flat Toggle */}
+          <div
+            role="group"
+            aria-label="Category view mode"
+            className="inline-flex rounded-lg border border-border bg-muted/40 p-1"
+          >
+            <button
+              type="button"
+              aria-pressed={viewMode === 'tree'}
+              onClick={() => setViewMode('tree')}
+              className={cn(
+                'inline-flex min-h-11 sm:min-h-8 items-center gap-1.5 rounded-md px-3 text-sm font-medium transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+                viewMode === 'tree'
+                  ? 'bg-card text-foreground shadow-xs'
+                  : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              <FolderTree className="size-3.5" aria-hidden="true" />
+              Tree
+            </button>
+            <button
+              type="button"
+              aria-pressed={viewMode === 'flat'}
+              onClick={() => setViewMode('flat')}
+              className={cn(
+                'inline-flex min-h-11 sm:min-h-8 items-center gap-1.5 rounded-md px-3 text-sm font-medium transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+                viewMode === 'flat'
+                  ? 'bg-card text-foreground shadow-xs'
+                  : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              <List className="size-3.5" aria-hidden="true" />
+              Flat
+            </button>
+          </div>
+        </div>
+
+        {/* Search Input */}
+        <div className="w-full lg:max-w-xs">
+          <Input
+            aria-label="Search categories"
+            placeholder="Search categories..."
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
+            leftSlot={<Search className="size-4" />}
+            rightSlot={
+              searchQuery ? (
+                <button
+                  type="button"
+                  aria-label="Clear category search"
+                  onClick={() => setSearchQuery('')}
+                  className="inline-flex size-7 items-center justify-center rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer focus-visible:outline-2 focus-visible:outline-ring"
+                >
+                  <X className="size-3.5" />
+                </button>
+              ) : undefined
+            }
+          />
+        </div>
+      </div>
+
+      {/* Category List Panel */}
+      <div
+        id="categories-panel"
+        role="tabpanel"
+        aria-labelledby={`cat-tab-${activeType}`}
+      >
+        {categoriesQuery.isLoading ? (
+          <SkeletonTableRows rows={6} columns={3} />
+        ) : categoriesQuery.isError ? (
+          <EmptyState
+            variant="error"
+            title="Could not load categories"
+            description="Category data is temporarily unavailable. Please try again."
+            action={
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => categoriesQuery.refetch()}
+              >
+                Retry
+              </Button>
+            }
+          />
+        ) : categories.length === 0 ? (
+          <EmptyState
+            icon={<Tag className="size-6" />}
+            title={`No ${activeType.toLowerCase()} categories yet`}
+            description="Create a custom category to start organizing your transactions."
+            action={
+              <Button
+                variant="primary"
+                size="md"
+                leftIcon={<Plus className="size-4" />}
+                onClick={handleOpenCreateRoot}
+              >
+                Add Category
+              </Button>
+            }
+          />
+        ) : filteredCategories.length === 0 ? (
+          <EmptyState
+            icon={<Search className="size-6" />}
+            title="No matching categories"
+            description={`No ${activeType.toLowerCase()} categories match "${searchQuery.trim()}".`}
+            action={
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setSearchQuery('')}
+              >
+                Clear Search
+              </Button>
+            }
+          />
+        ) : (
+          <CategoryTreeList
+            categories={filteredCategories}
+            allCategories={allTreeCategories}
+            viewMode={viewMode}
+            onAddSubcategory={handleOpenAddSubcategory}
+            onEdit={handleOpenEdit}
+            onDelete={handleOpenDelete}
+          />
+        )}
+      </div>
+
+      {/* Create / Edit / Delete Modal */}
+      <CategoryModal
+        open={modalOpen}
+        category={editingCategory}
+        defaultType={activeType}
+        initialParentCategory={initialParent}
+        initialConfirmDelete={initialConfirmDelete}
+        allCategories={allTreeCategories}
+        onClose={() => {
+          setModalOpen(false);
+          setEditingCategory(null);
+          setInitialParent(null);
+          setInitialConfirmDelete(false);
+        }}
+      />
+    </div>
   );
 }

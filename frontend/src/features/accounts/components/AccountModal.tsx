@@ -1,0 +1,596 @@
+import { useEffect, useId, useMemo, useState } from 'react';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { AlertTriangle, Trash2 } from 'lucide-react';
+import { useForm, useWatch } from 'react-hook-form';
+import { Button } from '@/components/ui/Button';
+import { Input } from '@/components/ui/Input';
+import { Modal } from '@/components/ui/Modal';
+import { Select } from '@/components/ui/Select';
+import { extractApiErrorMessage } from '@/features/auth/schemas/authSchemas';
+import { useAuthStore } from '@/stores/authStore';
+import { useToastStore } from '@/stores/toastStore';
+import type { Account, AccountType } from '@/types/domain';
+import { accountsApi } from '../api/accountsApi';
+import {
+  ACCOUNT_TYPES,
+  ACCOUNT_TYPE_LABELS,
+  accountCreateSchema,
+  accountUpdateSchema,
+  type AccountCreateFormValues,
+  type AccountUpdateFormValues,
+} from '../utils/accountUtils';
+
+const COMMON_CURRENCIES = ['VND', 'USD', 'EUR', 'GBP', 'JPY', 'SGD', 'AUD'];
+const ACCOUNT_COLOR_SWATCHES = [
+  '#1D4ED8',
+  '#047857',
+  '#B45309',
+  '#6D28D9',
+  '#0F766E',
+  '#DC2626',
+];
+
+export interface AccountModalProps {
+  open: boolean;
+  account: Account | null;
+  onClose: () => void;
+  onSaved?: (account: Account) => void;
+  onDeleted?: (accountId: number) => void;
+}
+
+function buildCurrencyOptions(currentCurrency?: string) {
+  const normalized = currentCurrency?.trim().toUpperCase();
+  const codes =
+    normalized && !COMMON_CURRENCIES.includes(normalized)
+      ? [normalized, ...COMMON_CURRENCIES]
+      : COMMON_CURRENCIES;
+
+  return codes.map((code) => ({ value: code, label: code }));
+}
+
+interface CreateAccountFormProps {
+  formId: string;
+  defaultCurrency: string;
+  onDirtyChange: (dirty: boolean) => void;
+  onPendingChange: (pending: boolean) => void;
+  onError: (message: string | null) => void;
+  onSuccess: (account: Account) => void;
+}
+
+function CreateAccountForm({
+  formId,
+  defaultCurrency,
+  onDirtyChange,
+  onPendingChange,
+  onError,
+  onSuccess,
+}: CreateAccountFormProps) {
+  const initialValues = useMemo<AccountCreateFormValues>(
+    () => ({
+      name: '',
+      type: 'BANK',
+      currencyCode: defaultCurrency,
+      initialBalance: '0',
+      icon: '',
+      color: '#1D4ED8',
+    }),
+    [defaultCurrency],
+  );
+
+  const {
+    register,
+    handleSubmit,
+    setValue,
+    control,
+    formState: { errors, isDirty },
+  } = useForm<AccountCreateFormValues>({
+    resolver: zodResolver(accountCreateSchema),
+    mode: 'onBlur',
+    reValidateMode: 'onChange',
+    defaultValues: initialValues,
+  });
+
+  useEffect(() => {
+    onDirtyChange(isDirty);
+  }, [isDirty, onDirtyChange]);
+
+  const watchedColor = useWatch({ control, name: 'color' }) ?? '';
+
+  const mutation = useMutation({
+    mutationFn: (values: AccountCreateFormValues) =>
+      accountsApi.createAccount({
+        name: values.name,
+        type: values.type as AccountType,
+        currencyCode: values.currencyCode || defaultCurrency,
+        initialBalance: values.initialBalance,
+        icon: values.icon || undefined,
+        color: values.color || undefined,
+      }),
+    onSuccess: (created) => {
+      onSuccess(created);
+    },
+    onError: (error) => {
+      onError(
+        extractApiErrorMessage(
+          error,
+          'Could not create account. Please verify your inputs.',
+        ),
+      );
+    },
+  });
+
+  useEffect(() => {
+    onPendingChange(mutation.isPending);
+  }, [mutation.isPending, onPendingChange]);
+
+  return (
+    <form
+      id={formId}
+      noValidate
+      onSubmit={handleSubmit((values) => {
+        onError(null);
+        mutation.mutate(values);
+      })}
+      className="space-y-4"
+    >
+      <Input
+        label="Account Name"
+        required
+        placeholder="e.g. Vietcombank Checking"
+        error={errors.name?.message}
+        {...register('name')}
+      />
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <Select
+          label="Account Type"
+          required
+          error={errors.type?.message}
+          options={ACCOUNT_TYPES.map((type) => ({
+            value: type,
+            label: ACCOUNT_TYPE_LABELS[type],
+          }))}
+          {...register('type')}
+        />
+
+        <Select
+          label="Currency"
+          error={errors.currencyCode?.message}
+          options={buildCurrencyOptions(defaultCurrency)}
+          {...register('currencyCode')}
+        />
+      </div>
+
+      <Input
+        label="Initial Balance"
+        required
+        type="number"
+        inputMode="decimal"
+        step="0.01"
+        min="0"
+        placeholder="0.00"
+        className="mono-num"
+        hint="Starting balance for this account (cannot be changed later)."
+        error={errors.initialBalance?.message}
+        {...register('initialBalance')}
+      />
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <Input
+          label="Icon Name (optional)"
+          placeholder="e.g. landmark, wallet"
+          error={errors.icon?.message}
+          {...register('icon')}
+        />
+
+        <div>
+          <Input
+            label="Accent Color (optional)"
+            placeholder="#1D4ED8"
+            className="mono-num"
+            error={errors.color?.message}
+            rightSlot={
+              watchedColor ? (
+                <span
+                  className="inline-block size-4 rounded-full border border-border"
+                  style={{ backgroundColor: watchedColor }}
+                  aria-hidden="true"
+                />
+              ) : undefined
+            }
+            {...register('color')}
+          />
+          <div className="mt-2 flex flex-wrap items-center gap-1.5">
+            {ACCOUNT_COLOR_SWATCHES.map((swatch) => (
+              <button
+                key={swatch}
+                type="button"
+                aria-label={`Select color ${swatch}`}
+                onClick={() => setValue('color', swatch, { shouldDirty: true, shouldValidate: true })}
+                className="size-6 rounded-full border border-border cursor-pointer transition-transform hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                style={{ backgroundColor: swatch }}
+              />
+            ))}
+          </div>
+        </div>
+      </div>
+    </form>
+  );
+}
+
+interface EditAccountFormProps {
+  formId: string;
+  account: Account;
+  defaultCurrency: string;
+  onDirtyChange: (dirty: boolean) => void;
+  onPendingChange: (pending: boolean) => void;
+  onError: (message: string | null) => void;
+  onSuccess: (account: Account) => void;
+}
+
+function EditAccountForm({
+  formId,
+  account,
+  defaultCurrency,
+  onDirtyChange,
+  onPendingChange,
+  onError,
+  onSuccess,
+}: EditAccountFormProps) {
+  const initialValues = useMemo<AccountUpdateFormValues>(
+    () => ({
+      name: account.name,
+      type: account.type,
+      currencyCode: account.currencyCode || defaultCurrency,
+      icon: account.icon ?? '',
+      color: account.color ?? '',
+      isActive: account.isActive,
+    }),
+    [account, defaultCurrency],
+  );
+
+  const {
+    register,
+    handleSubmit,
+    setValue,
+    control,
+    formState: { errors, isDirty },
+  } = useForm<AccountUpdateFormValues>({
+    resolver: zodResolver(accountUpdateSchema),
+    mode: 'onBlur',
+    reValidateMode: 'onChange',
+    defaultValues: initialValues,
+  });
+
+  useEffect(() => {
+    onDirtyChange(isDirty);
+  }, [isDirty, onDirtyChange]);
+
+  const watchedColor = useWatch({ control, name: 'color' }) ?? '';
+
+  const mutation = useMutation({
+    mutationFn: (values: AccountUpdateFormValues) =>
+      accountsApi.updateAccount(account.id, {
+        name: values.name,
+        type: values.type as AccountType,
+        currencyCode: values.currencyCode || defaultCurrency,
+        icon: values.icon ?? '',
+        color: values.color ?? '',
+        isActive: values.isActive,
+      }),
+    onSuccess: (updated) => {
+      onSuccess(updated);
+    },
+    onError: (error) => {
+      onError(
+        extractApiErrorMessage(
+          error,
+          'Could not update account. Please check your inputs.',
+        ),
+      );
+    },
+  });
+
+  useEffect(() => {
+    onPendingChange(mutation.isPending);
+  }, [mutation.isPending, onPendingChange]);
+
+  return (
+    <form
+      id={formId}
+      noValidate
+      onSubmit={handleSubmit((values) => {
+        onError(null);
+        mutation.mutate(values);
+      })}
+      className="space-y-4"
+    >
+      <Input
+        label="Account Name"
+        required
+        placeholder="e.g. Vietcombank Checking"
+        error={errors.name?.message}
+        {...register('name')}
+      />
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <Select
+          label="Account Type"
+          required
+          error={errors.type?.message}
+          options={ACCOUNT_TYPES.map((type) => ({
+            value: type,
+            label: ACCOUNT_TYPE_LABELS[type],
+          }))}
+          {...register('type')}
+        />
+
+        <Select
+          label="Currency"
+          error={errors.currencyCode?.message}
+          options={buildCurrencyOptions(account.currencyCode || defaultCurrency)}
+          {...register('currencyCode')}
+        />
+      </div>
+
+      <Input
+        label="Initial Balance"
+        value={String(account.initialBalance)}
+        disabled
+        readOnly
+        className="mono-num"
+        hint="Initial balance cannot be modified after account creation. Add a transaction to adjust the current balance."
+      />
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <Input
+          label="Icon Name (optional)"
+          placeholder="e.g. landmark, wallet"
+          error={errors.icon?.message}
+          {...register('icon')}
+        />
+
+        <div>
+          <Input
+            label="Accent Color (optional)"
+            placeholder="#1D4ED8"
+            className="mono-num"
+            error={errors.color?.message}
+            rightSlot={
+              watchedColor ? (
+                <span
+                  className="inline-block size-4 rounded-full border border-border"
+                  style={{ backgroundColor: watchedColor }}
+                  aria-hidden="true"
+                />
+              ) : undefined
+            }
+            {...register('color')}
+          />
+          <div className="mt-2 flex flex-wrap items-center gap-1.5">
+            {ACCOUNT_COLOR_SWATCHES.map((swatch) => (
+              <button
+                key={swatch}
+                type="button"
+                aria-label={`Select color ${swatch}`}
+                onClick={() => setValue('color', swatch, { shouldDirty: true, shouldValidate: true })}
+                className="size-6 rounded-full border border-border cursor-pointer transition-transform hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                style={{ backgroundColor: swatch }}
+              />
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <label className="flex min-h-11 sm:min-h-9 cursor-pointer items-center gap-2.5 rounded-lg border border-border bg-muted/30 px-3.5 py-2 text-sm text-foreground">
+        <input
+          type="checkbox"
+          className="size-4 rounded border-input-border accent-accent cursor-pointer"
+          {...register('isActive')}
+        />
+        <span>Account is active (included in Net Worth and transaction selectors)</span>
+      </label>
+    </form>
+  );
+}
+
+export function AccountModal({
+  open,
+  account,
+  onClose,
+  onSaved,
+  onDeleted,
+}: AccountModalProps) {
+  const formId = useId();
+  const queryClient = useQueryClient();
+  const user = useAuthStore((state) => state.user);
+  const showToast = useToastStore((state) => state.showToast);
+
+  const defaultCurrency = user?.defaultCurrency ?? user?.currency ?? 'VND';
+  const isEditing = account !== null;
+
+  const [isDirty, setIsDirty] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+
+  useEffect(() => {
+    if (open) {
+      setIsDirty(false);
+      setIsSubmitting(false);
+      setSubmitError(null);
+      setConfirmingDelete(false);
+    }
+  }, [open, account?.id]);
+
+  const invalidateAccountQueries = async (accountId?: number) => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['accounts'] }),
+      queryClient.invalidateQueries({ queryKey: ['analytics'] }),
+      queryClient.invalidateQueries({ queryKey: ['transactions'] }),
+      ...(accountId !== undefined
+        ? [queryClient.invalidateQueries({ queryKey: ['accounts', accountId] })]
+        : []),
+    ]);
+  };
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: number) => accountsApi.deleteAccount(id),
+    onSuccess: async (_, deletedId) => {
+      await invalidateAccountQueries(deletedId);
+      showToast({
+        message: `Account "${account?.name ?? ''}" deleted`,
+        variant: 'info',
+      });
+      onDeleted?.(deletedId);
+      onClose();
+    },
+    onError: (error) => {
+      setSubmitError(
+        extractApiErrorMessage(error, 'Could not delete account.'),
+      );
+      setConfirmingDelete(false);
+    },
+  });
+
+  const handleSavedSuccess = async (saved: Account) => {
+    await invalidateAccountQueries(saved.id);
+    showToast({
+      message: isEditing
+        ? `Account "${saved.name}" updated`
+        : `Account "${saved.name}" created`,
+      variant: 'success',
+    });
+    onSaved?.(saved);
+    onClose();
+  };
+
+  const busy = isSubmitting || deleteMutation.isPending;
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title={isEditing ? 'Edit Account' : 'Add Account'}
+      description={
+        isEditing
+          ? 'Update account details or deactivate/remove this account.'
+          : 'Create a cash, bank, e-wallet, or credit card account.'
+      }
+      isDirty={isDirty}
+      size="md"
+      footer={
+        <div className="flex w-full flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            {isEditing && !confirmingDelete && (
+              <Button
+                variant="destructive"
+                size="sm"
+                leftIcon={<Trash2 className="size-4" />}
+                disabled={busy}
+                onClick={() => setConfirmingDelete(true)}
+              >
+                Delete
+              </Button>
+            )}
+          </div>
+          <div className="flex items-center justify-end gap-2">
+            <Button
+              variant="secondary"
+              size="md"
+              disabled={busy}
+              onClick={onClose}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              form={formId}
+              variant="primary"
+              size="md"
+              loading={isSubmitting}
+              disabled={deleteMutation.isPending}
+            >
+              {isEditing ? 'Save Changes' : 'Create Account'}
+            </Button>
+          </div>
+        </div>
+      }
+    >
+      <div className="space-y-4">
+        {submitError && (
+          <div
+            role="alert"
+            className="rounded-md border border-destructive/40 bg-expense-subtle px-3.5 py-2.5 text-sm text-expense"
+          >
+            {submitError}
+          </div>
+        )}
+
+        {isEditing && confirmingDelete && account && (
+          <div
+            role="alertdialog"
+            aria-label={`Confirm deletion of ${account.name}`}
+            className="flex flex-col gap-3 rounded-md border border-destructive/40 bg-expense-subtle p-3.5 sm:flex-row sm:items-center sm:justify-between"
+          >
+            <div className="flex items-start gap-2.5 text-sm text-foreground">
+              <AlertTriangle
+                className="mt-0.5 size-4 shrink-0 text-expense"
+                aria-hidden="true"
+              />
+              <div>
+                <p className="font-semibold">Delete &ldquo;{account.name}&rdquo;?</p>
+                <p className="text-xs text-muted-foreground">
+                  This account will be deactivated and hidden from your active accounts list. Existing transactions remain preserved in history.
+                </p>
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={deleteMutation.isPending}
+                onClick={() => setConfirmingDelete(false)}
+              >
+                Keep Editing
+              </Button>
+              <Button
+                variant="destructive"
+                size="sm"
+                loading={deleteMutation.isPending}
+                onClick={() => deleteMutation.mutate(account.id)}
+              >
+                Confirm Delete
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {open &&
+          (account ? (
+            <EditAccountForm
+              key={`edit-${account.id}`}
+              formId={formId}
+              account={account}
+              defaultCurrency={defaultCurrency}
+              onDirtyChange={setIsDirty}
+              onPendingChange={setIsSubmitting}
+              onError={setSubmitError}
+              onSuccess={handleSavedSuccess}
+            />
+          ) : (
+            <CreateAccountForm
+              key="create-account"
+              formId={formId}
+              defaultCurrency={defaultCurrency}
+              onDirtyChange={setIsDirty}
+              onPendingChange={setIsSubmitting}
+              onError={setSubmitError}
+              onSuccess={handleSavedSuccess}
+            />
+          ))}
+      </div>
+    </Modal>
+  );
+}
