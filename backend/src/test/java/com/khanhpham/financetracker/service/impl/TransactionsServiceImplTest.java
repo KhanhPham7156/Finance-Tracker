@@ -1,5 +1,6 @@
 package com.khanhpham.financetracker.service.impl;
 
+import com.khanhpham.financetracker.dto.request.TransactionFilterRequest;
 import com.khanhpham.financetracker.dto.request.UpdateTransactionRequest;
 import com.khanhpham.financetracker.dto.response.TransactionResponse;
 import com.khanhpham.financetracker.event.TransactionChangedEvent;
@@ -28,10 +29,16 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -459,5 +466,106 @@ class TransactionsServiceImplTest {
 
         verify(transactionsRepository, never()).saveAndFlush(any());
         verifyNoInteractions(eventPublisher);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void getTransactions_whenValidFilter_returnsPagedResponsesWithExpectedPageable() {
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("alice")).thenReturn(Optional.of(user));
+        when(transactionsRepository.findAll(any(Specification.class), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(existingTransaction)));
+
+        TransactionFilterRequest filter = TransactionFilterRequest.builder()
+                .startDate(LocalDate.of(2026, 11, 1))
+                .endDate(LocalDate.of(2026, 11, 30))
+                .accountId(10L)
+                .categoryId(20L)
+                .type(CategoryType.EXPENSE)
+                .minAmount(new BigDecimal("10.00"))
+                .maxAmount(new BigDecimal("500.00"))
+                .search("coffee")
+                .page(1)
+                .size(15)
+                .sortBy("amount")
+                .sortDir("asc")
+                .build();
+
+        Page<TransactionResponse> result = transactionsService.getTransactions("alice", filter);
+
+        assertThat(result.getContent()).hasSize(1);
+        assertThat(result.getContent().get(0).getId()).isEqualTo(100L);
+        assertThat(result.getContent().get(0).getAccountName()).isEqualTo("Main Wallet");
+
+        ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
+        verify(transactionsRepository).findAll(any(Specification.class), pageableCaptor.capture());
+        Pageable captured = pageableCaptor.getValue();
+        assertThat(captured.getPageNumber()).isEqualTo(1);
+        assertThat(captured.getPageSize()).isEqualTo(15);
+        assertThat(captured.getSort().getOrderFor("amount")).isNotNull();
+        assertThat(captured.getSort().getOrderFor("amount").getDirection()).isEqualTo(Sort.Direction.ASC);
+    }
+
+    @Test
+    void getTransactions_whenStartDateAfterEndDate_throwsIllegalArgumentException() {
+        TransactionFilterRequest filter = TransactionFilterRequest.builder()
+                .startDate(LocalDate.of(2026, 12, 10))
+                .endDate(LocalDate.of(2026, 12, 1))
+                .build();
+
+        assertThatThrownBy(() -> transactionsService.getTransactions("alice", filter))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("startDate must not be after endDate");
+
+        verifyNoInteractions(transactionsRepository);
+    }
+
+    @Test
+    void getTransactions_whenMinAmountGreaterThanMaxAmount_throwsIllegalArgumentException() {
+        TransactionFilterRequest filter = TransactionFilterRequest.builder()
+                .minAmount(new BigDecimal("500.00"))
+                .maxAmount(new BigDecimal("100.00"))
+                .build();
+
+        assertThatThrownBy(() -> transactionsService.getTransactions("alice", filter))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("minAmount must not be greater than maxAmount");
+
+        verifyNoInteractions(transactionsRepository);
+    }
+
+    @Test
+    void getTransactions_whenInvalidSortBy_throwsIllegalArgumentException() {
+        TransactionFilterRequest filter = TransactionFilterRequest.builder()
+                .sortBy("passwordHash")
+                .build();
+
+        assertThatThrownBy(() -> transactionsService.getTransactions("alice", filter))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Unsupported sortBy field");
+
+        verifyNoInteractions(transactionsRepository);
+    }
+
+    @Test
+    void getTransactions_whenInvalidSortDir_throwsIllegalArgumentException() {
+        TransactionFilterRequest filter = TransactionFilterRequest.builder()
+                .sortDir("sideways")
+                .build();
+
+        assertThatThrownBy(() -> transactionsService.getTransactions("alice", filter))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Unsupported sortDir");
+
+        verifyNoInteractions(transactionsRepository);
+    }
+
+    @Test
+    void getTransactions_whenUserNotFound_throwsUsernameNotFoundException() {
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("missing")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> transactionsService.getTransactions("missing", new TransactionFilterRequest()))
+                .isInstanceOf(UsernameNotFoundException.class);
+
+        verifyNoInteractions(transactionsRepository);
     }
 }

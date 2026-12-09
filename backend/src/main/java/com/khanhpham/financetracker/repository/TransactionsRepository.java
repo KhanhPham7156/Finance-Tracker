@@ -1,5 +1,8 @@
 package com.khanhpham.financetracker.repository;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
@@ -23,6 +26,9 @@ public interface TransactionsRepository extends JpaRepository<Transactions, Long
     List<Transactions> findByCategoryIdAndDeletedAtIsNull(Long categoryId);
 
     List<Transactions> findByReceiptIdAndDeletedAtIsNull(Long receiptId);
+
+    @EntityGraph(attributePaths = {"user", "account", "category", "receipt"})
+    Page<Transactions> findAll(Specification<Transactions> spec, Pageable pageable);
 
     @EntityGraph(attributePaths = {"user", "account", "category", "receipt"})
     Optional<Transactions> findByIdAndUserIdAndDeletedAtIsNull(Long id, Long userId);

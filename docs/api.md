@@ -71,7 +71,7 @@ Base URL: `/api/v1` — Organized by phase to align 1:1 with [`docs/roadmap.md`]
 ### Transactions (`/api/v1/transactions`)
 | Method | Endpoint | Query Parameters | Description | Status |
 |---|---|---|---|---|
-| GET | `/api/v1/transactions` | `startDate`, `endDate`, `accountId`, `categoryId`, `type`, `minAmount`, `maxAmount`, `search`, `page`, `size`, `sortBy`, `sortDir` | List transactions with JPA `Specification` filters & pagination | ✅ Implemented |
+| GET | `/api/v1/transactions` | `startDate`, `endDate`, `accountId`, `categoryId`, `type`, `minAmount`, `maxAmount`, `search`, `page` (`0`), `size` (`20`, max `100`), `sortBy` (`transactionDate`\|`amount`\|`createdAt`\|`updatedAt`\|`merchant`\|`id`), `sortDir` (`desc`\|`asc`) | List transactions with JPA `Specification` filters & `Page<TransactionResponse>` pagination | ✅ Implemented |
 | GET | `/api/v1/transactions/{id}` | - | Get transaction details | ✅ Implemented |
 | POST | `/api/v1/transactions` | - | Create income/expense transaction (triggers balance sync event) | ✅ Implemented |
 | PUT | `/api/v1/transactions/{id}` | - | Update transaction (recalculates balance) | ✅ Implemented |
