@@ -55,7 +55,8 @@ apiClient.interceptors.response.use(
       error.response?.status === 401 &&
       originalRequest &&
       !originalRequest._retry &&
-      !originalRequest.url?.includes('/auth/')
+      !originalRequest.url?.includes('/auth/') &&
+      !originalRequest.url?.includes('/users/me/change-password')
     ) {
       originalRequest._retry = true;
 
