@@ -126,12 +126,6 @@ function CategoryRow({
               <Badge variant="muted">Parent: {parentName}</Badge>
             )}
           </div>
-
-          {category.icon && (
-            <p className="text-xs text-muted-foreground">
-              Icon: <span className="font-mono">{category.icon}</span>
-            </p>
-          )}
         </div>
       </div>
 

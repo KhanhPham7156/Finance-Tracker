@@ -10,6 +10,18 @@ export default defineConfig({
       '@': path.resolve(__dirname, './src'),
     },
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          'react-vendor': ['react', 'react-dom', 'react-router-dom'],
+          'query-vendor': ['@tanstack/react-query', 'axios', 'zustand'],
+          'charts-vendor': ['recharts'],
+          'forms-vendor': ['react-hook-form', '@hookform/resolvers', 'zod', 'decimal.js'],
+        },
+      },
+    },
+  },
   server: {
     port: 5173,
     proxy: {

@@ -7,8 +7,8 @@ export interface ShortcutsHelpModalProps {
 }
 
 const SHORTCUTS = [
-  { keys: '/', description: 'Focus transaction search input' },
-  { keys: 'N', description: 'Open Add Transaction modal (when not typing)' },
+  { keys: '/', description: 'Focus transaction search input (on Transactions page)' },
+  { keys: 'N', description: 'Open Add Transaction modal from any page (when not typing)' },
   { keys: '?', description: 'Open this Keyboard Shortcuts & Help dialog' },
   { keys: 'Esc', description: 'Close active modal, drawer, or blur search' },
   { keys: 'Ctrl+Z / ⌘Z', description: 'Undo recent deletion while Undo toast is visible' },
@@ -55,13 +55,13 @@ export function ShortcutsHelpModal({ open, onClose }: ShortcutsHelpModalProps) {
         >
           <div className="mb-1.5 flex items-center gap-2 text-sm font-semibold text-transfer">
             <ArrowLeftRight className="size-4 shrink-0" aria-hidden="true" />
-            <h3 id="accounting-notes-title">How Transfers Affect Totals</h3>
+            <h3 id="accounting-notes-title">How Totals Are Calculated</h3>
           </div>
           <p className="text-sm leading-relaxed text-foreground">
-            Internal transfers between your own accounts move balances from one
-            account to another without changing your net worth. They are excluded
-            from monthly Income and Expense totals so spending and savings rate
-            stay accurate.
+            Transactions are recorded as either Income or Expense against an
+            account. Net cashflow equals total Income minus total Expenses for
+            the selected period, and each entry automatically updates your
+            account balance and matching category budgets.
           </p>
         </section>
 

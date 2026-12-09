@@ -5,6 +5,8 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
+import { Button } from '@/components/ui/Button';
+import { Modal } from '@/components/ui/Modal';
 import { accountsApi } from '@/features/accounts/api/accountsApi';
 import { extractApiErrorMessage } from '@/features/auth/schemas/authSchemas';
 import { budgetsApi } from '@/features/budgets/api/budgetsApi';
@@ -57,6 +59,7 @@ export function TransactionsPage() {
     useState<Transaction | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [highlightedId, setHighlightedId] = useState<number | null>(null);
+  const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false);
   const [isDeletingSelection, setIsDeletingSelection] = useState(false);
 
   const updateFilters = useCallback(
@@ -234,6 +237,7 @@ export function TransactionsPage() {
         toDelete.map((tx) => transactionsApi.deleteTransaction(tx.id)),
       );
       setSelectedIds(new Set());
+      setBulkConfirmOpen(false);
       await invalidateAllRelated();
       showUndoToast({
         message: `${toDelete.length} ${toDelete.length === 1 ? 'transaction' : 'transactions'} deleted`,
@@ -312,7 +316,16 @@ export function TransactionsPage() {
   );
 
   return (
-    <div className="space-y-4 pb-16 sm:pb-4">
+    <div className="min-w-0 space-y-4 pb-16 sm:pb-4">
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight text-foreground">
+          Transactions
+        </h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Search, filter, and manage your income and expense entries.
+        </p>
+      </div>
+
       <TransactionsToolbar
         filters={filters}
         accounts={accounts}
@@ -325,7 +338,7 @@ export function TransactionsPage() {
         onClearFilterKey={handleClearFilterKey}
         onClearAllFilters={handleClearAllFilters}
         onClearSelection={() => setSelectedIds(new Set())}
-        onDeleteSelected={handleDeleteSelected}
+        onDeleteSelected={() => setBulkConfirmOpen(true)}
         onExportCsv={() => {
           downloadTransactionsCsv(transactions);
           showToast({
@@ -342,6 +355,7 @@ export function TransactionsPage() {
       <TransactionsTable
         transactions={transactions}
         isLoading={transactionsQuery.isLoading}
+        isFetching={transactionsQuery.isFetching}
         isError={transactionsQuery.isError}
         hasActiveFilters={hasActiveFilters}
         page={transactionsQuery.data?.number ?? filters.page}
@@ -377,7 +391,7 @@ export function TransactionsPage() {
           }
         }}
         onClearSelection={() => setSelectedIds(new Set())}
-        onDeleteSelected={handleDeleteSelected}
+        onDeleteSelected={() => setBulkConfirmOpen(true)}
         onEditTransaction={(tx) => {
           setEditingTransaction(tx);
           setModalOpen(true);
@@ -408,6 +422,44 @@ export function TransactionsPage() {
         onSaved={triggerRowHighlight}
         onRequestDelete={handleDeleteSingle}
       />
+
+      <Modal
+        open={bulkConfirmOpen}
+        onClose={() => {
+          if (!isDeletingSelection) {
+            setBulkConfirmOpen(false);
+          }
+        }}
+        title={`Delete ${selectedIds.size} selected ${selectedIds.size === 1 ? 'transaction' : 'transactions'}?`}
+        description="This will remove the selected entries from your ledger and recalculate affected account balances."
+        size="sm"
+        footer={
+          <div className="flex w-full items-center justify-end gap-2">
+            <Button
+              variant="secondary"
+              size="md"
+              disabled={isDeletingSelection}
+              onClick={() => setBulkConfirmOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              size="md"
+              loading={isDeletingSelection}
+              onClick={handleDeleteSelected}
+            >
+              Delete {selectedIds.size}{' '}
+              {selectedIds.size === 1 ? 'Transaction' : 'Transactions'}
+            </Button>
+          </div>
+        }
+      >
+        <p className="text-sm text-muted-foreground">
+          You can undo this deletion immediately after confirming via the Undo
+          notification.
+        </p>
+      </Modal>
     </div>
   );
 }

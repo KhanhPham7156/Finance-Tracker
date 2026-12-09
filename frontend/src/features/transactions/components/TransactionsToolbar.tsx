@@ -102,7 +102,7 @@ export function TransactionsToolbar({
                 event.currentTarget.blur();
               }
             }}
-            placeholder="Search merchant, description, location..."
+            placeholder="Search merchant, notes..."
             aria-label="Search transactions"
             leftSlot={<Search />}
             rightSlot={
@@ -114,7 +114,7 @@ export function TransactionsToolbar({
                     onFilterChange({ search: '', page: 0 });
                   }}
                   aria-label="Clear search"
-                  className="inline-flex size-6 items-center justify-center rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer focus-visible:outline-2 focus-visible:outline-ring"
+                  className="inline-flex min-h-11 min-w-11 -mr-2 items-center justify-center rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer focus-visible:outline-2 focus-visible:outline-ring sm:mr-0 sm:size-7 sm:min-h-7 sm:min-w-7"
                 >
                   <X className="size-3.5" />
                 </button>

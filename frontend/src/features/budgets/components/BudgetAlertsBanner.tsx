@@ -110,7 +110,7 @@ export function BudgetAlertsBanner({ alerts }: BudgetAlertsBannerProps) {
                     }`}
                   >
                     {isExceeded
-                      ? `-${formatMoney(alert.exceededAmount, alert.currencyCode)} over`
+                      ? `${formatMoney(toDecimal(alert.exceededAmount).abs(), alert.currencyCode)} over`
                       : `${formatMoney(alert.remainingAmount, alert.currencyCode)} left`}
                   </p>
                 </div>

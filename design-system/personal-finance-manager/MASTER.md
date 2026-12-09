@@ -25,20 +25,20 @@ Token files are master-level only; `--page` overrides do not emit tokens.
 
 | Role | Hex | CSS Variable |
 |------|-----|--------------|
-| Primary | `#0F172A` | `--color-primary` |
+| Primary | `#18181B` | `--color-primary` |
 | On Primary | `#FFFFFF` | `--color-on-primary` |
 | Secondary | `#1E3A8A` | `--color-secondary` |
 | On Secondary | `#FFFFFF` | `--color-on-secondary` |
 | Accent/CTA | `#1D4ED8` | `--color-accent` |
 | On Accent/CTA | `#FFFFFF` | `--color-on-accent` |
-| Background | `#F8FAFC` | `--color-background` |
-| Foreground | `#020617` | `--color-foreground` |
+| Background | `#FAFAFA` | `--color-background` |
+| Foreground | `#09090B` | `--color-foreground` |
 | Card | `#FFFFFF` | `--color-card` |
-| Card Foreground | `#020617` | `--color-card-foreground` |
-| Muted | `#E8ECF1` | `--color-muted` |
-| Muted Foreground | `#475569` | `--color-muted-foreground` |
-| Border (Dividers/Cards) | `#E2E8F0` | `--color-border` |
-| Input Border (≥ 3:1 AA) | `#64748B` | `--color-input-border` |
+| Card Foreground | `#09090B` | `--color-card-foreground` |
+| Muted | `#F4F4F5` | `--color-muted` |
+| Muted Foreground | `#52525B` | `--color-muted-foreground` |
+| Border (Dividers/Cards) | `#E4E4E7` | `--color-border` |
+| Input Border (≥ 3:1 AA) | `#71717A` | `--color-input-border` |
 | Destructive | `#DC2626` | `--color-destructive` |
 | On Destructive | `#FFFFFF` | `--color-on-destructive` |
 | Ring | `#1D4ED8` | `--color-ring` |
@@ -48,20 +48,20 @@ Token files are master-level only; `--page` overrides do not emit tokens.
 
 | Role | Hex | CSS Variable |
 |------|-----|--------------|
-| Primary | `#F8FAFC` | `--color-primary` |
-| On Primary | `#0F172A` | `--color-on-primary` |
+| Primary | `#FAFAFA` | `--color-primary` |
+| On Primary | `#18181B` | `--color-on-primary` |
 | Secondary | `#60A5FA` | `--color-secondary` |
-| On Secondary | `#0F172A` | `--color-on-secondary` |
+| On Secondary | `#18181B` | `--color-on-secondary` |
 | Accent/CTA | `#2563EB` | `--color-accent` |
 | On Accent/CTA | `#FFFFFF` | `--color-on-accent` |
-| Background | `#0B1120` | `--color-background` |
-| Foreground | `#F8FAFC` | `--color-foreground` |
-| Card | `#131C31` | `--color-card` |
-| Card Foreground | `#F8FAFC` | `--color-card-foreground` |
-| Muted | `#1E293B` | `--color-muted` |
-| Muted Foreground | `#94A3B8` | `--color-muted-foreground` |
-| Border (Dividers/Cards) | `#334155` | `--color-border` |
-| Input Border (≥ 3:1 AA) | `#64748B` | `--color-input-border` |
+| Background | `#09090B` | `--color-background` |
+| Foreground | `#FAFAFA` | `--color-foreground` |
+| Card | `#111113` | `--color-card` |
+| Card Foreground | `#FAFAFA` | `--color-card-foreground` |
+| Muted | `#18181B` | `--color-muted` |
+| Muted Foreground | `#A1A1AA` | `--color-muted-foreground` |
+| Border (Dividers/Cards) | `#27272A` | `--color-border` |
+| Input Border (≥ 3:1 AA) | `#71717A` | `--color-input-border` |
 | Destructive | `#DC2626` | `--color-destructive` |
 | On Destructive | `#FFFFFF` | `--color-on-destructive` |
 | Ring | `#60A5FA` | `--color-ring` |
@@ -89,9 +89,9 @@ Token files are master-level only; `--page` overrides do not emit tokens.
 | Series 3 | `#B45309` | `#FBBF24` | `--color-chart-3` | Discretionary / Warning series |
 | Series 4 | `#6D28D9` | `#A78BFA` | `--color-chart-4` | Recurring / Bills series |
 | Series 5 | `#0F766E` | `#2DD4BF` | `--color-chart-5` | Investments / Other series |
-| Chart Grid | `#E2E8F0` | `#334155` | `--color-chart-grid` | CartesianGrid stroke & axis lines |
+| Chart Grid | `#E4E4E7` | `#27272A` | `--color-chart-grid` | CartesianGrid stroke & axis lines |
 
-**Color Notes:** Trust navy + cobalt blue. All Light and Dark text/surface pairs meet WCAG AA (≥ 4.5:1), and `--color-input-border` (`#64748B`) meets WCAG 2.1 SC 1.4.11 non-text contrast in both Light (`4.76:1` on `--color-card`, `4.55:1` on `--color-background`) and Dark (`3.56:1` on `--color-card`). Dark mode uses layered slate surfaces (`#0B1120` → `#131C31` → `#1E293B`) with crisp `1px` `#334155` borders instead of pure black `#000000`.
+**Color Notes:** Neutral obsidian + cobalt blue. All Light and Dark text/surface pairs meet WCAG AA (≥ 4.5:1), and `--color-input-border` (`#71717A`) meets WCAG 2.1 SC 1.4.11 non-text contrast in both Light (`4.83:1` on `--color-card`, `4.61:1` on `--color-background`) and Dark (`4.10:1` on `--color-card`). Dark mode uses layered obsidian surfaces (`#09090B` → `#111113` → `#18181B`) with crisp `1px` `#27272A` borders instead of pure black `#000000`.
 
 ### Typography
 
@@ -427,7 +427,7 @@ Before delivering any UI code, verify:
 - [ ] `cursor-pointer` on all clickable elements
 - [ ] Hover, active, disabled, and error states implemented with smooth transitions (150-300ms)
 - [ ] Light mode & Dark mode: text contrast 4.5:1 minimum, input borders 3:1 minimum (`--color-input-border`)
-- [ ] Dark mode uses layered slate surfaces (`#0B1120` / `#131C31`) with visible `1px` borders
+- [ ] Dark mode uses layered obsidian surfaces (`#09090B` / `#111113`) with visible `1px` borders
 - [ ] Financial numbers use `IBM Plex Mono` (`--font-mono`) + `tabular-nums` and never rely on color alone (`+`/`-` + SVG icon)
 - [ ] Focus states visible for keyboard navigation; `aria-live="polite"` for status feedback
 - [ ] `prefers-reduced-motion` respected (disable transforms/pulse while preserving state changes)

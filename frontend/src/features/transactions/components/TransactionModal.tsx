@@ -2,7 +2,7 @@ import { useEffect, useId, useMemo, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import Decimal from 'decimal.js';
-import { AlertTriangle, Trash2 } from 'lucide-react';
+import { AlertTriangle, ChevronDown, ChevronUp, Trash2 } from 'lucide-react';
 import { useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
 import { Button } from '@/components/ui/Button';
@@ -98,6 +98,7 @@ export function TransactionModal({
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [showMoreDetails, setShowMoreDetails] = useState(false);
 
   const isEditing = transaction !== null;
 
@@ -172,8 +173,15 @@ export function TransactionModal({
       setSubmitError(null);
       setConfirmingDelete(false);
       setIsDeleting(false);
+      setShowMoreDetails(
+        Boolean(
+          transaction?.merchant ||
+            transaction?.location ||
+            transaction?.description,
+        ),
+      );
     }
-  }, [open, initialValues, reset]);
+  }, [open, initialValues, reset, transaction]);
 
   const watchedType = useWatch({ control, name: 'type' });
   const watchedAccountId = useWatch({ control, name: 'accountId' });
@@ -288,7 +296,7 @@ export function TransactionModal({
       }
       isDirty={isDirty}
       size="lg"
-      footer={
+      footer={({ requestClose }) => (
         <div className="flex w-full flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
             {isEditing && !confirmingDelete && (
@@ -308,7 +316,7 @@ export function TransactionModal({
               variant="secondary"
               size="md"
               disabled={saveMutation.isPending || isDeleting}
-              onClick={onClose}
+              onClick={requestClose}
             >
               Cancel
             </Button>
@@ -324,7 +332,7 @@ export function TransactionModal({
             </Button>
           </div>
         </div>
-      }
+      )}
     >
       <form
         id={formId}
@@ -535,38 +543,59 @@ export function TransactionModal({
           )}
         </div>
 
-        {/* Merchant & Location */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Input
-            label="Merchant"
-            placeholder="e.g. Highlands Coffee"
-            error={errors.merchant?.message}
-            {...register('merchant')}
-          />
-          <Input
-            label="Location"
-            placeholder="e.g. District 1, HCMC"
-            error={errors.location?.message}
-            {...register('location')}
-          />
+        {/* Progressive Disclosure Toggle for Optional Details */}
+        <div>
+          <button
+            type="button"
+            aria-expanded={showMoreDetails}
+            onClick={() => setShowMoreDetails((prev) => !prev)}
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-sm px-1 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            {showMoreDetails ? (
+              <ChevronUp className="size-3.5" aria-hidden="true" />
+            ) : (
+              <ChevronDown className="size-3.5" aria-hidden="true" />
+            )}
+            <span>More details</span>
+          </button>
         </div>
 
-        {/* Description */}
-        <div>
-          <label
-            htmlFor={`${formId}-description`}
-            className="mb-1.5 block text-sm font-medium text-foreground"
-          >
-            Notes / Description
-          </label>
-          <textarea
-            id={`${formId}-description`}
-            rows={2}
-            placeholder="Optional details about this transaction..."
-            className="w-full rounded-lg border border-input-border bg-card px-3.5 py-2 text-base sm:text-[15px] text-foreground placeholder:text-muted-foreground transition-[border-color,box-shadow] duration-180 ease-out focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-            {...register('description')}
-          />
-        </div>
+        {showMoreDetails && (
+          <div className="space-y-4">
+            {/* Merchant & Location */}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Input
+                label="Merchant"
+                placeholder="e.g. Highlands Coffee"
+                error={errors.merchant?.message}
+                {...register('merchant')}
+              />
+              <Input
+                label="Location"
+                placeholder="e.g. District 1, HCMC"
+                error={errors.location?.message}
+                {...register('location')}
+              />
+            </div>
+
+            {/* Description */}
+            <div>
+              <label
+                htmlFor={`${formId}-description`}
+                className="mb-1.5 block text-sm font-medium text-foreground"
+              >
+                Notes / Description
+              </label>
+              <textarea
+                id={`${formId}-description`}
+                rows={2}
+                placeholder="Optional details about this transaction..."
+                className="w-full rounded-lg border border-input-border bg-card px-3.5 py-2 text-base sm:text-[15px] text-foreground placeholder:text-muted-foreground transition-[border-color,box-shadow] duration-180 ease-out focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                {...register('description')}
+              />
+            </div>
+          </div>
+        )}
       </form>
     </Modal>
   );

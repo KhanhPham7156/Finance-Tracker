@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { getButtonClasses } from '@/components/ui/buttonStyles';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SkeletonCard } from '@/components/ui/Skeleton';
 import { formatMoney, toDecimal } from '@/lib/money';
@@ -92,8 +93,11 @@ export function AccountsStrip({
           title="No active accounts yet"
           description="Add your bank, cash, or e-wallet account to start tracking balances."
           action={
-            <Link to="/accounts">
-              <Button size="sm">Add Account</Button>
+            <Link
+              to="/accounts"
+              className={getButtonClasses({ variant: 'primary', size: 'sm' })}
+            >
+              Add Account
             </Link>
           }
         />

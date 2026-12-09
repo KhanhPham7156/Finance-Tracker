@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { getButtonClasses } from '@/components/ui/buttonStyles';
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SkeletonText } from '@/components/ui/Skeleton';
@@ -33,6 +34,30 @@ const PERIOD_OPTIONS: { value: AnalyticsPeriod; label: string }[] = [
   { value: 'MONTHLY', label: 'Monthly' },
   { value: 'YEARLY', label: 'Yearly' },
 ];
+
+function formatPeriodRangeLabel(startDate: string, endDate: string): string {
+  const start = new Date(`${startDate}T00:00:00`);
+  const end = new Date(`${endDate}T00:00:00`);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+    return `${startDate} – ${endDate}`;
+  }
+  const fullFmt = new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+  if (startDate === endDate) {
+    return fullFmt.format(start);
+  }
+  if (start.getFullYear() === end.getFullYear()) {
+    const shortFmt = new Intl.DateTimeFormat('en-US', {
+      month: 'short',
+      day: 'numeric',
+    });
+    return `${shortFmt.format(start)} – ${fullFmt.format(end)}`;
+  }
+  return `${fullFmt.format(start)} – ${fullFmt.format(end)}`;
+}
 
 export function DashboardPage() {
   const user = useAuthStore((state) => state.user);
@@ -98,32 +123,16 @@ export function DashboardPage() {
   const hasExceededAlert = alerts.some((alert) => alert.alertLevel === 'EXCEEDED');
 
   return (
-    <div className="space-y-6">
-      {/* Top Toolbar: Period Switcher, Budget Alerts Link & Add Transaction CTA */}
+    <div className="min-w-0 space-y-6">
+      {/* Page Header & Top Toolbar */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div
-          role="group"
-          aria-label="Dashboard analytics period"
-          className="inline-flex w-fit rounded-md border border-border bg-card p-1"
-        >
-          {PERIOD_OPTIONS.map((option) => {
-            const isActive = period === option.value;
-            return (
-              <button
-                key={option.value}
-                type="button"
-                aria-pressed={isActive}
-                onClick={() => setPeriod(option.value)}
-                className={`min-h-9 rounded-sm px-3 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
-                  isActive
-                    ? 'bg-accent text-on-accent shadow-sm'
-                    : 'text-muted-foreground hover:text-foreground'
-                }`}
-              >
-                {option.label}
-              </button>
-            );
-          })}
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
+            Dashboard
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Cashflow summary, account balances, and spending analytics.
+          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
@@ -142,16 +151,45 @@ export function DashboardPage() {
             </Link>
           )}
 
-          <Link to="/transactions?new=1">
-            <Button
-              variant="primary"
-              size="md"
-              leftIcon={<Plus className="size-4" />}
-            >
-              Add Transaction
-            </Button>
+          <Link
+            to="/transactions?new=1"
+            className={getButtonClasses({ variant: 'primary', size: 'md' })}
+          >
+            <Plus className="size-4 shrink-0" aria-hidden="true" />
+            Add Transaction
           </Link>
         </div>
+      </div>
+
+      {/* Period Switcher & Active Date Range */}
+      <div className="flex flex-wrap items-center gap-3">
+        <div
+          role="group"
+          aria-label="Dashboard analytics period"
+          className="inline-flex w-fit rounded-md border border-border bg-card p-1"
+        >
+          {PERIOD_OPTIONS.map((option) => {
+            const isActive = period === option.value;
+            return (
+              <button
+                key={option.value}
+                type="button"
+                aria-pressed={isActive}
+                onClick={() => setPeriod(option.value)}
+                className={`min-h-11 sm:min-h-9 rounded-sm px-3 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+                  isActive
+                    ? 'bg-accent text-on-accent shadow-sm'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                {option.label}
+              </button>
+            );
+          })}
+        </div>
+        <span className="mono-num text-xs font-medium text-muted-foreground">
+          {formatPeriodRangeLabel(dateRange.startDate, dateRange.endDate)}
+        </span>
       </div>
 
       {/* KPI Strip: Net Worth + Income + Expenses */}
@@ -247,10 +285,12 @@ export function DashboardPage() {
             title="No transactions yet"
             description="Add your first income or expense to start tracking cashflow."
             action={
-              <Link to="/transactions?new=1">
-                <Button size="sm" leftIcon={<Plus className="size-4" />}>
-                  Add Transaction
-                </Button>
+              <Link
+                to="/transactions?new=1"
+                className={getButtonClasses({ variant: 'primary', size: 'sm' })}
+              >
+                <Plus className="size-4 shrink-0" aria-hidden="true" />
+                Add Transaction
               </Link>
             }
           />

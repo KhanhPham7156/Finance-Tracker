@@ -170,7 +170,7 @@ export function BalanceHistoryChart({
                   type="button"
                   aria-pressed={active}
                   onClick={() => setInterval(opt.value)}
-                  className={`min-h-9 rounded-sm px-2.5 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+                  className={`min-h-11 sm:min-h-9 rounded-sm px-2.5 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
                     active
                       ? 'bg-card text-foreground shadow-sm'
                       : 'text-muted-foreground hover:text-foreground'
@@ -234,7 +234,11 @@ export function BalanceHistoryChart({
           description="Record transactions to visualize how your balance evolves over time."
         />
       ) : (
-        <div className="h-64 w-full min-w-0">
+        <div
+          role="img"
+          aria-label={`Balance history chart for ${history?.accountName ?? 'All Accounts'} from ${history?.startDate ?? ''} to ${history?.endDate ?? ''}, showing ${chartData.length} ${chartData.length === 1 ? 'data point' : 'data points'}.`}
+          className="h-64 w-full min-w-0"
+        >
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart
               data={chartData}

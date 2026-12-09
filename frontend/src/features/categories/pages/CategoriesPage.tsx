@@ -94,10 +94,10 @@ export function CategoriesPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-6">
       {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
+      <div className="flex min-w-0 flex-wrap items-start justify-between gap-3 sm:items-center">
+        <div className="min-w-0 flex-1">
           <h1 className="text-2xl font-bold tracking-tight text-foreground">
             Categories
           </h1>
@@ -111,15 +111,15 @@ export function CategoriesPage() {
           size="md"
           leftIcon={<Plus className="size-4" />}
           onClick={handleOpenCreateRoot}
-          className="self-start sm:self-auto"
+          className="shrink-0 self-start sm:self-auto"
         >
           Add Category
         </Button>
       </div>
 
       {/* Controls: Type Tabs + View Toggle + Search */}
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex flex-wrap items-center gap-3">
+      <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between">
+        <div className="flex min-w-0 flex-wrap items-center gap-3">
           {/* Expense / Income Tabs */}
           <div
             role="tablist"
@@ -204,7 +204,7 @@ export function CategoriesPage() {
         </div>
 
         {/* Search Input */}
-        <div className="w-full lg:max-w-xs">
+        <div className="w-full min-w-0 lg:w-72 lg:max-w-xs">
           <Input
             aria-label="Search categories"
             placeholder="Search categories..."
@@ -217,7 +217,7 @@ export function CategoriesPage() {
                   type="button"
                   aria-label="Clear category search"
                   onClick={() => setSearchQuery('')}
-                  className="inline-flex size-7 items-center justify-center rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer focus-visible:outline-2 focus-visible:outline-ring"
+                  className="inline-flex min-h-11 min-w-11 -mr-2 items-center justify-center rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer focus-visible:outline-2 focus-visible:outline-ring sm:mr-0 sm:size-7 sm:min-h-7 sm:min-w-7"
                 >
                   <X className="size-3.5" />
                 </button>

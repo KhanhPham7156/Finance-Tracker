@@ -111,14 +111,16 @@ export function LoginPage() {
       </div>
 
       <main className="w-full max-w-md">
-        <div className="mb-6 flex flex-col items-center text-center">
-          <div className="mb-3 flex size-11 items-center justify-center rounded-lg bg-accent text-on-accent shadow-sm">
-            <Wallet className="size-5" aria-hidden="true" />
+        <div className="mb-6 text-center">
+          <div className="flex items-center justify-center gap-2.5">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-accent text-on-accent shadow-sm">
+              <Wallet className="size-4" aria-hidden="true" />
+            </span>
+            <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+              Sign in to Finance Tracker
+            </h1>
           </div>
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-            Sign in to Finance Tracker
-          </h1>
-          <p className="mt-1.5 text-sm text-muted-foreground">
+          <p className="mt-2 text-sm text-muted-foreground">
             Access your accounts, budgets, and spending analytics.
           </p>
         </div>
@@ -164,7 +166,7 @@ export function LoginPage() {
                   onClick={() => setShowPassword((prev) => !prev)}
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                   aria-pressed={showPassword}
-                  className="inline-flex size-8 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer"
+                  className="inline-flex min-h-11 min-w-11 -mr-2 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer sm:mr-0 sm:size-8 sm:min-h-8 sm:min-w-8"
                 >
                   {showPassword ? (
                     <EyeOff className="size-4" aria-hidden="true" />

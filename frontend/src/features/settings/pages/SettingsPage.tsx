@@ -6,9 +6,9 @@ export function SettingsPage() {
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <div className="space-y-1">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">
+        <h1 className="text-2xl font-bold tracking-tight text-foreground">
           Account Settings
-        </h2>
+        </h1>
         <p className="text-sm text-muted-foreground">
           Manage your personal details, appearance, password, and active device sessions.
         </p>

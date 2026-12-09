@@ -89,33 +89,16 @@ export function BudgetsPage() {
   };
 
   return (
-    <div className="space-y-6">
-      {/* Toolbar: Period Filter + Create CTA */}
+    <div className="min-w-0 space-y-6">
+      {/* Page Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div
-          role="group"
-          aria-label="Filter budgets by period"
-          className="flex flex-wrap items-center gap-1 rounded-md border border-border bg-card p-1"
-        >
-          {PERIOD_FILTER_OPTIONS.map((option) => {
-            const isActive = periodFilter === option.value;
-            return (
-              <button
-                key={option.value}
-                type="button"
-                aria-pressed={isActive}
-                onClick={() => setPeriodFilter(option.value)}
-                className={cn(
-                  'min-h-11 sm:min-h-9 rounded-sm px-3 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
-                  isActive
-                    ? 'bg-accent text-on-accent shadow-xs'
-                    : 'text-muted-foreground hover:text-foreground',
-                )}
-              >
-                {option.label}
-              </button>
-            );
-          })}
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
+            Budgets
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Track spending limits and threshold alerts across categories.
+          </p>
         </div>
 
         <Button
@@ -127,6 +110,33 @@ export function BudgetsPage() {
         >
           Create Budget
         </Button>
+      </div>
+
+      {/* Period Filter */}
+      <div
+        role="group"
+        aria-label="Filter budgets by period"
+        className="inline-flex w-fit flex-wrap items-center gap-1 rounded-md border border-border bg-card p-1"
+      >
+        {PERIOD_FILTER_OPTIONS.map((option) => {
+          const isActive = periodFilter === option.value;
+          return (
+            <button
+              key={option.value}
+              type="button"
+              aria-pressed={isActive}
+              onClick={() => setPeriodFilter(option.value)}
+              className={cn(
+                'min-h-11 sm:min-h-9 rounded-sm px-3 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+                isActive
+                  ? 'bg-accent text-on-accent shadow-xs'
+                  : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              {option.label}
+            </button>
+          );
+        })}
       </div>
 
       {/* Summary KPIs (Grouped by Currency + Active Alerts) */}

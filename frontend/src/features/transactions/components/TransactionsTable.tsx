@@ -26,6 +26,7 @@ import type {
 export interface TransactionsTableProps {
   transactions: readonly Transaction[];
   isLoading: boolean;
+  isFetching?: boolean;
   isError: boolean;
   hasActiveFilters: boolean;
   page: number;
@@ -82,6 +83,7 @@ function SortIcon({
 export function TransactionsTable({
   transactions,
   isLoading,
+  isFetching = false,
   isError,
   hasActiveFilters,
   page,
@@ -201,7 +203,13 @@ export function TransactionsTable({
   }
 
   return (
-    <div className="space-y-3">
+    <div
+      aria-busy={isFetching || undefined}
+      className={cn(
+        'space-y-3 transition-opacity duration-150',
+        isFetching && 'opacity-75',
+      )}
+    >
       {/* Mobile Sort Header (<640px) */}
       <div className="flex items-center justify-between gap-2 sm:hidden">
         <div className="flex items-center gap-2">
@@ -440,14 +448,19 @@ export function TransactionsTable({
             >
               {/* Row 1: Checkbox + Primary Title + Signed Amount */}
               <div className="flex items-start justify-between gap-2">
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <input
-                    type="checkbox"
-                    aria-label={`Select transaction ${primaryLabel}`}
-                    checked={isSelected}
-                    onChange={() => onToggleSelect(tx.id)}
-                    className="size-5 shrink-0 rounded-sm border-input-border accent-accent"
-                  />
+                <div className="flex min-w-0 items-center gap-2">
+                  <label
+                    className="inline-flex min-h-11 min-w-11 -m-2.5 shrink-0 items-center justify-center rounded-md cursor-pointer"
+                    onClick={(event) => event.stopPropagation()}
+                  >
+                    <input
+                      type="checkbox"
+                      aria-label={`Select transaction ${primaryLabel}`}
+                      checked={isSelected}
+                      onChange={() => onToggleSelect(tx.id)}
+                      className="size-5 rounded-sm border-input-border accent-accent cursor-pointer"
+                    />
+                  </label>
                   <span className="truncate font-semibold text-foreground">
                     {primaryLabel}
                   </span>
@@ -563,6 +576,8 @@ export function TransactionsTable({
           variant="primary"
           size="md"
           aria-label="Add transaction"
+          aria-hidden={!fabVisible || undefined}
+          tabIndex={fabVisible ? 0 : -1}
           onClick={onAddTransaction}
           leftIcon={<Plus className="size-5" />}
           className={cn(

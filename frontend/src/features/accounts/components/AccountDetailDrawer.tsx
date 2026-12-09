@@ -221,7 +221,7 @@ export function AccountDetailDrawer({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-40 flex justify-end bg-[#020617]/60 backdrop-blur-[4px]"
+      className="fixed inset-0 z-40 flex justify-end bg-backdrop backdrop-blur-[4px]"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) {
           onClose();

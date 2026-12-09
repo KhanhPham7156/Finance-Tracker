@@ -356,7 +356,7 @@ export function ProfileForm() {
           {...register('avatarUrl')}
         />
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Select
             label="Default currency"
             options={currencyOptions}
@@ -369,12 +369,14 @@ export function ProfileForm() {
             error={errors.language?.message}
             {...register('language')}
           />
-          <Select
-            label="Timezone"
-            options={timezoneOptions}
-            error={errors.timezone?.message}
-            {...register('timezone')}
-          />
+          <div className="sm:col-span-2">
+            <Select
+              label="Timezone"
+              options={timezoneOptions}
+              error={errors.timezone?.message}
+              {...register('timezone')}
+            />
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-border pt-4">

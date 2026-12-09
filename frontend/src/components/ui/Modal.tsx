@@ -18,7 +18,7 @@ export interface ModalProps {
   description?: string;
   isDirty?: boolean;
   size?: 'sm' | 'md' | 'lg';
-  footer?: ReactNode;
+  footer?: ReactNode | ((helpers: { requestClose: () => void }) => ReactNode);
   children: ReactNode;
   className?: string;
 }
@@ -187,7 +187,7 @@ export function Modal({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#020617]/60 p-4 backdrop-blur-[4px]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-backdrop p-4 backdrop-blur-[4px]"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) {
           handleCloseAttempt();
@@ -267,7 +267,9 @@ export function Modal({
 
         {footer && (
           <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-border px-6 py-4">
-            {footer}
+            {typeof footer === 'function'
+              ? footer({ requestClose: handleCloseAttempt })
+              : footer}
           </div>
         )}
       </div>

@@ -88,7 +88,7 @@ export function ToastViewport() {
   return (
     <div
       aria-label="Notifications"
-      className="pointer-events-none fixed bottom-4 right-4 z-50 flex w-[calc(100vw-2rem)] max-w-sm flex-col gap-2.5"
+      className="pointer-events-none fixed top-20 right-4 z-50 flex w-[calc(100vw-2rem)] max-w-sm flex-col gap-2.5 sm:top-auto sm:bottom-4"
     >
       {toasts.map((toast) => (
         <div
@@ -102,14 +102,14 @@ export function ToastViewport() {
         >
           <div className="flex min-w-0 items-center gap-2.5">
             <ToastIcon variant={toast.variant} />
-            <span className="truncate font-medium">{toast.message}</span>
+            <span className="break-words line-clamp-3 font-medium">{toast.message}</span>
           </div>
           <Button
             variant="ghost"
             size="icon"
             onClick={() => dismissToast(toast.id)}
             aria-label="Dismiss notification"
-            className="size-8 min-h-8 min-w-8 shrink-0 p-1"
+            className="min-h-11 min-w-11 shrink-0 p-1 sm:size-8 sm:min-h-8 sm:min-w-8"
           >
             <X className="size-3.5" />
           </Button>
@@ -130,7 +130,7 @@ export function ToastViewport() {
           }}
           className="pointer-events-auto flex items-center justify-between gap-3 rounded-md border border-primary/20 bg-primary px-4 py-3 text-sm text-on-primary shadow-lg"
         >
-          <span className="min-w-0 truncate font-medium">{undoToast.message}</span>
+          <span className="min-w-0 break-words line-clamp-3 font-medium">{undoToast.message}</span>
           <div className="flex shrink-0 items-center gap-1.5">
             <Button
               variant="secondary"
@@ -147,7 +147,7 @@ export function ToastViewport() {
               size="icon"
               onClick={dismissUndoToast}
               aria-label="Dismiss undo notification"
-              className="size-8 min-h-8 min-w-8 p-1 text-on-primary/80 hover:enabled:bg-on-primary/15 hover:enabled:text-on-primary"
+              className="min-h-11 min-w-11 p-1 text-on-primary/80 hover:enabled:bg-on-primary/15 hover:enabled:text-on-primary sm:size-8 sm:min-h-8 sm:min-w-8"
             >
               <X className="size-3.5" />
             </Button>

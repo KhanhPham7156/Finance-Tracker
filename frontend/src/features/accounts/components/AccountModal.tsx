@@ -176,43 +176,34 @@ function CreateAccountForm({
         {...register('initialBalance')}
       />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <div>
         <Input
-          label="Icon Name (optional)"
-          placeholder="e.g. landmark, wallet"
-          error={errors.icon?.message}
-          {...register('icon')}
-        />
-
-        <div>
-          <Input
-            label="Accent Color (optional)"
-            placeholder="#1D4ED8"
-            className="mono-num"
-            error={errors.color?.message}
-            rightSlot={
-              watchedColor ? (
-                <span
-                  className="inline-block size-4 rounded-full border border-border"
-                  style={{ backgroundColor: watchedColor }}
-                  aria-hidden="true"
-                />
-              ) : undefined
-            }
-            {...register('color')}
-          />
-          <div className="mt-2 flex flex-wrap items-center gap-1.5">
-            {ACCOUNT_COLOR_SWATCHES.map((swatch) => (
-              <button
-                key={swatch}
-                type="button"
-                aria-label={`Select color ${swatch}`}
-                onClick={() => setValue('color', swatch, { shouldDirty: true, shouldValidate: true })}
-                className="size-6 rounded-full border border-border cursor-pointer transition-transform hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                style={{ backgroundColor: swatch }}
+          label="Accent Color (optional)"
+          placeholder="#1D4ED8"
+          className="mono-num"
+          error={errors.color?.message}
+          rightSlot={
+            watchedColor ? (
+              <span
+                className="inline-block size-4 rounded-full border border-border"
+                style={{ backgroundColor: watchedColor }}
+                aria-hidden="true"
               />
-            ))}
-          </div>
+            ) : undefined
+          }
+          {...register('color')}
+        />
+        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+          {ACCOUNT_COLOR_SWATCHES.map((swatch) => (
+            <button
+              key={swatch}
+              type="button"
+              aria-label={`Select color ${swatch}`}
+              onClick={() => setValue('color', swatch, { shouldDirty: true, shouldValidate: true })}
+              className="size-6 rounded-full border border-border cursor-pointer transition-transform hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              style={{ backgroundColor: swatch }}
+            />
+          ))}
         </div>
       </div>
     </form>
@@ -343,43 +334,34 @@ function EditAccountForm({
         hint="Initial balance cannot be modified after account creation. Add a transaction to adjust the current balance."
       />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <div>
         <Input
-          label="Icon Name (optional)"
-          placeholder="e.g. landmark, wallet"
-          error={errors.icon?.message}
-          {...register('icon')}
-        />
-
-        <div>
-          <Input
-            label="Accent Color (optional)"
-            placeholder="#1D4ED8"
-            className="mono-num"
-            error={errors.color?.message}
-            rightSlot={
-              watchedColor ? (
-                <span
-                  className="inline-block size-4 rounded-full border border-border"
-                  style={{ backgroundColor: watchedColor }}
-                  aria-hidden="true"
-                />
-              ) : undefined
-            }
-            {...register('color')}
-          />
-          <div className="mt-2 flex flex-wrap items-center gap-1.5">
-            {ACCOUNT_COLOR_SWATCHES.map((swatch) => (
-              <button
-                key={swatch}
-                type="button"
-                aria-label={`Select color ${swatch}`}
-                onClick={() => setValue('color', swatch, { shouldDirty: true, shouldValidate: true })}
-                className="size-6 rounded-full border border-border cursor-pointer transition-transform hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                style={{ backgroundColor: swatch }}
+          label="Accent Color (optional)"
+          placeholder="#1D4ED8"
+          className="mono-num"
+          error={errors.color?.message}
+          rightSlot={
+            watchedColor ? (
+              <span
+                className="inline-block size-4 rounded-full border border-border"
+                style={{ backgroundColor: watchedColor }}
+                aria-hidden="true"
               />
-            ))}
-          </div>
+            ) : undefined
+          }
+          {...register('color')}
+        />
+        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+          {ACCOUNT_COLOR_SWATCHES.map((swatch) => (
+            <button
+              key={swatch}
+              type="button"
+              aria-label={`Select color ${swatch}`}
+              onClick={() => setValue('color', swatch, { shouldDirty: true, shouldValidate: true })}
+              className="size-6 rounded-full border border-border cursor-pointer transition-transform hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              style={{ backgroundColor: swatch }}
+            />
+          ))}
         </div>
       </div>
 
@@ -480,7 +462,7 @@ export function AccountModal({
       }
       isDirty={isDirty}
       size="md"
-      footer={
+      footer={({ requestClose }) => (
         <div className="flex w-full flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
             {isEditing && !confirmingDelete && (
@@ -500,7 +482,7 @@ export function AccountModal({
               variant="secondary"
               size="md"
               disabled={busy}
-              onClick={onClose}
+              onClick={requestClose}
             >
               Cancel
             </Button>
@@ -516,7 +498,7 @@ export function AccountModal({
             </Button>
           </div>
         </div>
-      }
+      )}
     >
       <div className="space-y-4">
         {submitError && (

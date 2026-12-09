@@ -202,7 +202,7 @@ export function BudgetModal({
       }
       isDirty={isDirty}
       size="lg"
-      footer={
+      footer={({ requestClose }) => (
         <div className="flex w-full flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
             {isEditing && !confirmingDelete && (
@@ -222,7 +222,7 @@ export function BudgetModal({
               variant="secondary"
               size="md"
               disabled={isBusy}
-              onClick={onClose}
+              onClick={requestClose}
             >
               Cancel
             </Button>
@@ -238,7 +238,7 @@ export function BudgetModal({
             </Button>
           </div>
         </div>
-      }
+      )}
     >
       <form
         id={formId}

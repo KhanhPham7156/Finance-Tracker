@@ -55,7 +55,7 @@ export function AdminPage() {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-xl font-bold tracking-tight text-card-foreground">
+              <h1 className="text-2xl font-bold tracking-tight text-card-foreground">
                 Admin Console
               </h1>
               <Badge variant="transfer" icon={<Shield />}>

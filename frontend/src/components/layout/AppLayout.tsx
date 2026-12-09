@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   ArrowLeftRight,
@@ -22,9 +23,9 @@ import { cn } from '@/lib/cn';
 import { useAuthStore } from '@/stores/authStore';
 import { useThemeStore } from '@/stores/themeStore';
 import {
-  getPageTitle,
   getVisibleNavItems,
   type NavIconKey,
+  type NavItemConfig,
 } from './navigation';
 import { ShortcutsHelpModal } from './ShortcutsHelpModal';
 
@@ -37,6 +38,174 @@ const NAV_ICON_MAP: Record<NavIconKey, LucideIcon> = {
   settings: Settings,
   admin: Shield,
 };
+
+const OVERVIEW_PATHS = new Set(['/', '/transactions', '/accounts']);
+const PLANNING_PATHS = new Set(['/budgets', '/categories']);
+const FOOTER_PATHS = new Set(['/settings', '/admin']);
+
+function getUserInitials(name?: string, email?: string): string {
+  const source = name?.trim() || email?.trim() || '?';
+  const parts = source.split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+  }
+  return source.slice(0, 2).toUpperCase();
+}
+
+interface SidebarNavItemProps {
+  item: NavItemConfig;
+  isMobile?: boolean;
+  onNavigate?: () => void;
+}
+
+function SidebarNavItem({
+  item,
+  isMobile = false,
+  onNavigate,
+}: SidebarNavItemProps) {
+  const Icon = NAV_ICON_MAP[item.icon];
+  return (
+    <NavLink
+      to={item.to}
+      end={item.end}
+      onClick={onNavigate}
+      className={({ isActive }) =>
+        cn(
+          'flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm transition-colors duration-180 cursor-pointer',
+          'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+          isMobile ? 'min-h-11' : 'min-h-8',
+          isActive
+            ? 'bg-muted text-foreground font-medium'
+            : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
+        )
+      }
+    >
+      <Icon className="size-4 shrink-0" aria-hidden="true" />
+      <span className="truncate">{item.label}</span>
+    </NavLink>
+  );
+}
+
+interface SidebarSectionsProps {
+  navItems: readonly NavItemConfig[];
+  userDisplayName?: string;
+  userEmail?: string;
+  loggingOut: boolean;
+  isMobile?: boolean;
+  onNavigate?: () => void;
+  onLogout: () => void;
+}
+
+function SidebarSections({
+  navItems,
+  userDisplayName,
+  userEmail,
+  loggingOut,
+  isMobile = false,
+  onNavigate,
+  onLogout,
+}: SidebarSectionsProps) {
+  const overviewItems = navItems.filter((item) => OVERVIEW_PATHS.has(item.to));
+  const planningItems = navItems.filter((item) => PLANNING_PATHS.has(item.to));
+  const footerItems = navItems.filter((item) => FOOTER_PATHS.has(item.to));
+  const initials = getUserInitials(userDisplayName, userEmail);
+
+  return (
+    <>
+      <nav
+        aria-label={isMobile ? 'Mobile navigation' : 'Sidebar navigation'}
+        className="flex-1 space-y-5 overflow-y-auto px-3 py-4"
+      >
+        <div>
+          <p className="mb-1.5 px-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+            Overview
+          </p>
+          <div className="space-y-0.5">
+            {overviewItems.map((item) => (
+              <SidebarNavItem
+                key={item.to}
+                item={item}
+                isMobile={isMobile}
+                onNavigate={onNavigate}
+              />
+            ))}
+          </div>
+        </div>
+
+        <div>
+          <p className="mb-1.5 px-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+            Planning
+          </p>
+          <div className="space-y-0.5">
+            {planningItems.map((item) => (
+              <SidebarNavItem
+                key={item.to}
+                item={item}
+                isMobile={isMobile}
+                onNavigate={onNavigate}
+              />
+            ))}
+          </div>
+        </div>
+      </nav>
+
+      <div className="space-y-3 border-t border-border p-3">
+        {footerItems.length > 0 && (
+          <div className="space-y-0.5">
+            {footerItems.map((item) => (
+              <SidebarNavItem
+                key={item.to}
+                item={item}
+                isMobile={isMobile}
+                onNavigate={onNavigate}
+              />
+            ))}
+          </div>
+        )}
+
+        <div className="flex items-center justify-between gap-2 border-t border-border pt-3">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span
+              aria-hidden="true"
+              className="flex size-7 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-foreground"
+            >
+              {initials}
+            </span>
+            <div className="min-w-0">
+              {userDisplayName && (
+                <p className="truncate text-sm font-medium leading-tight text-foreground">
+                  {userDisplayName}
+                </p>
+              )}
+              {userEmail && (
+                <p className="truncate text-xs leading-tight text-muted-foreground">
+                  {userEmail}
+                </p>
+              )}
+            </div>
+          </div>
+
+          <Button
+            variant="ghost"
+            size="icon"
+            loading={loggingOut}
+            onClick={onLogout}
+            aria-label="Log out"
+            title="Log out"
+            className={cn(
+              'shrink-0 text-muted-foreground hover:enabled:bg-expense-subtle hover:enabled:text-expense',
+              isMobile
+                ? 'min-h-11 min-w-11'
+                : 'min-h-9 min-w-9 size-9 sm:min-h-9 sm:min-w-9',
+            )}
+          >
+            <LogOut className="size-4" aria-hidden="true" />
+          </Button>
+        </div>
+      </div>
+    </>
+  );
+}
 
 function isEditableTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) {
@@ -58,6 +227,7 @@ export function AppLayout() {
 
   const mobileTriggerRef = useRef<HTMLButtonElement>(null);
   const mobileCloseRef = useRef<HTMLButtonElement>(null);
+  const mobileDrawerRef = useRef<HTMLDivElement>(null);
   const wasMobileOpenRef = useRef(false);
 
   const user = useAuthStore((state) => state.user);
@@ -71,20 +241,21 @@ export function AppLayout() {
   const navigate = useNavigate();
 
   const navItems = useMemo(() => getVisibleNavItems(user), [user]);
-  const pageTitle = useMemo(
-    () => getPageTitle(location.pathname),
-    [location.pathname],
-  );
 
   // Close mobile drawer when route changes
   useEffect(() => {
     setMobileMenuOpen(false);
   }, [location.pathname]);
 
-  // Manage focus & Escape key for the mobile drawer
+  // Manage focus, Tab trap, background inertness & Escape key for the mobile drawer
   useEffect(() => {
+    const root = document.getElementById('root');
+
     if (mobileMenuOpen) {
       wasMobileOpenRef.current = true;
+      if (root) {
+        root.setAttribute('inert', '');
+      }
       const frame = requestAnimationFrame(() => {
         mobileCloseRef.current?.focus();
       });
@@ -93,15 +264,49 @@ export function AppLayout() {
         if (event.key === 'Escape') {
           event.preventDefault();
           setMobileMenuOpen(false);
+          return;
+        }
+
+        if (event.key !== 'Tab') return;
+        const drawer = mobileDrawerRef.current;
+        if (!drawer) return;
+
+        const focusables = Array.from(
+          drawer.querySelectorAll<HTMLElement>(
+            'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+          ),
+        ).filter((el) => el.isConnected && el.getClientRects().length > 0);
+
+        if (focusables.length === 0) {
+          event.preventDefault();
+          drawer.focus();
+          return;
+        }
+
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        const active = document.activeElement;
+
+        if (event.shiftKey) {
+          if (active === first || !drawer.contains(active)) {
+            event.preventDefault();
+            last.focus();
+          }
+        } else if (active === last || !drawer.contains(active)) {
+          event.preventDefault();
+          first.focus();
         }
       };
 
       document.body.style.overflow = 'hidden';
-      document.addEventListener('keydown', handleKeyDown);
+      document.addEventListener('keydown', handleKeyDown, true);
       return () => {
         cancelAnimationFrame(frame);
+        if (root) {
+          root.removeAttribute('inert');
+        }
         document.body.style.overflow = '';
-        document.removeEventListener('keydown', handleKeyDown);
+        document.removeEventListener('keydown', handleKeyDown, true);
       };
     }
 
@@ -112,15 +317,33 @@ export function AppLayout() {
     return undefined;
   }, [mobileMenuOpen]);
 
-  // Global `?` shortcut to open Keyboard Shortcuts & Help modal
+  // Global `?` (Help) and `N` (Add Transaction) shortcuts
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (isEditableTarget(event.target)) {
+      if (
+        isEditableTarget(event.target) ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey
+      ) {
         return;
       }
-      if (event.key === '?' && !event.ctrlKey && !event.metaKey && !event.altKey) {
+
+      if (event.key === '?') {
         event.preventDefault();
         setHelpOpen((prev) => !prev);
+        return;
+      }
+
+      if (
+        (event.key === 'n' || event.key === 'N') &&
+        !mobileMenuOpen &&
+        !helpOpen &&
+        !document.querySelector('[role="dialog"]') &&
+        location.pathname !== '/transactions'
+      ) {
+        event.preventDefault();
+        navigate('/transactions?new=1');
       }
     };
 
@@ -128,7 +351,7 @@ export function AppLayout() {
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, []);
+  }, [helpOpen, location.pathname, mobileMenuOpen, navigate]);
 
   const handleLogout = useCallback(async () => {
     setLoggingOut(true);
@@ -171,61 +394,19 @@ export function AppLayout() {
           </span>
         </div>
 
-        <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
-          {navItems.map(({ to, label, icon, end }) => {
-            const Icon = NAV_ICON_MAP[icon];
-            return (
-              <NavLink
-                key={to}
-                to={to}
-                end={end}
-                className={({ isActive }) =>
-                  cn(
-                    'flex min-h-9 items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors duration-180 cursor-pointer',
-                    'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
-                    isActive
-                      ? 'bg-transfer-subtle font-semibold text-transfer'
-                      : 'font-medium text-muted-foreground hover:bg-muted hover:text-foreground',
-                  )
-                }
-              >
-                <Icon className="size-4 shrink-0" aria-hidden="true" />
-                <span className="truncate">{label}</span>
-              </NavLink>
-            );
-          })}
-        </nav>
-
-        <div className="border-t border-border p-3">
-          {user && (
-            <div className="mb-2 rounded-md bg-background px-3 py-2">
-              {userDisplayName && (
-                <p className="truncate text-xs font-semibold text-foreground">
-                  {userDisplayName}
-                </p>
-              )}
-              <p className="truncate text-xs text-muted-foreground">
-                {user.email}
-              </p>
-            </div>
-          )}
-          <Button
-            variant="ghost"
-            size="sm"
-            loading={loggingOut}
-            onClick={handleLogout}
-            leftIcon={<LogOut />}
-            className="w-full justify-start text-muted-foreground hover:enabled:bg-expense-subtle hover:enabled:text-expense"
-          >
-            Log out
-          </Button>
-        </div>
+        <SidebarSections
+          navItems={navItems}
+          userDisplayName={userDisplayName}
+          userEmail={user?.email}
+          loggingOut={loggingOut}
+          onLogout={handleLogout}
+        />
       </aside>
 
       {/* Main Column: Topbar + Content */}
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-border bg-card/95 px-4 backdrop-blur-xs sm:px-6 lg:px-8">
-          <div className="flex min-w-0 items-center gap-3">
+          <div className="flex items-center gap-3">
             <Button
               ref={mobileTriggerRef}
               variant="ghost"
@@ -242,9 +423,9 @@ export function AppLayout() {
                 <Menu className="size-5" aria-hidden="true" />
               )}
             </Button>
-            <h1 className="truncate text-lg font-semibold tracking-tight text-foreground sm:text-xl">
-              {pageTitle}
-            </h1>
+            <span className="text-sm font-semibold tracking-tight text-foreground lg:hidden">
+              Finance Tracker
+            </span>
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
@@ -284,28 +465,32 @@ export function AppLayout() {
           </div>
         </header>
 
-        {/* Accessible Mobile Slide-Over Drawer */}
-        {mobileMenuOpen && (
-          <div
-            className="fixed inset-0 z-40 flex lg:hidden"
-            onMouseDown={(event) => {
-              if (event.target === event.currentTarget) {
-                setMobileMenuOpen(false);
-              }
-            }}
-          >
+        {/* Accessible Mobile Slide-Over Drawer (portaled so #root inert does not lock it) */}
+        {mobileMenuOpen &&
+          typeof document !== 'undefined' &&
+          createPortal(
             <div
-              className="fixed inset-0 bg-[#020617]/60 backdrop-blur-[2px]"
-              aria-hidden="true"
-              onClick={() => setMobileMenuOpen(false)}
-            />
-            <div
-              id="mobile-nav-drawer"
-              role="dialog"
-              aria-modal="true"
-              aria-label="Navigation menu"
-              className="relative z-10 flex h-full w-72 max-w-[85vw] flex-col border-r border-border bg-card shadow-xl"
+              className="fixed inset-0 z-40 flex lg:hidden"
+              onMouseDown={(event) => {
+                if (event.target === event.currentTarget) {
+                  setMobileMenuOpen(false);
+                }
+              }}
             >
+              <div
+                className="fixed inset-0 bg-backdrop backdrop-blur-[2px]"
+                aria-hidden="true"
+                onClick={() => setMobileMenuOpen(false)}
+              />
+              <div
+                ref={mobileDrawerRef}
+                id="mobile-nav-drawer"
+                role="dialog"
+                aria-modal="true"
+                aria-label="Navigation menu"
+                tabIndex={-1}
+                className="relative z-10 flex h-full w-72 max-w-[85vw] flex-col border-r border-border bg-card shadow-xl outline-none"
+              >
               <div className="flex h-16 items-center justify-between border-b border-border px-4">
                 <div className="flex items-center gap-2.5">
                   <span className="flex size-8 items-center justify-center rounded-md bg-accent text-on-accent">
@@ -326,62 +511,19 @@ export function AppLayout() {
                 </Button>
               </div>
 
-              <nav
-                aria-label="Mobile navigation"
-                className="flex-1 space-y-1 overflow-y-auto px-3 py-4"
-              >
-                {navItems.map(({ to, label, icon, end }) => {
-                  const Icon = NAV_ICON_MAP[icon];
-                  return (
-                    <NavLink
-                      key={to}
-                      to={to}
-                      end={end}
-                      onClick={() => setMobileMenuOpen(false)}
-                      className={({ isActive }) =>
-                        cn(
-                          'flex min-h-11 items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors duration-180 cursor-pointer',
-                          'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
-                          isActive
-                            ? 'bg-transfer-subtle font-semibold text-transfer'
-                            : 'font-medium text-muted-foreground hover:bg-muted hover:text-foreground',
-                        )
-                      }
-                    >
-                      <Icon className="size-4 shrink-0" aria-hidden="true" />
-                      <span>{label}</span>
-                    </NavLink>
-                  );
-                })}
-              </nav>
-
-              <div className="border-t border-border p-3">
-                {user && (
-                  <div className="mb-2 rounded-md bg-background px-3 py-2">
-                    {userDisplayName && (
-                      <p className="truncate text-xs font-semibold text-foreground">
-                        {userDisplayName}
-                      </p>
-                    )}
-                    <p className="truncate text-xs text-muted-foreground">
-                      {user.email}
-                    </p>
-                  </div>
-                )}
-                <Button
-                  variant="ghost"
-                  size="md"
-                  loading={loggingOut}
-                  onClick={handleLogout}
-                  leftIcon={<LogOut />}
-                  className="w-full justify-start text-expense hover:enabled:bg-expense-subtle hover:enabled:text-expense"
-                >
-                  Log out
-                </Button>
-              </div>
+              <SidebarSections
+                navItems={navItems}
+                userDisplayName={userDisplayName}
+                userEmail={user?.email}
+                loggingOut={loggingOut}
+                isMobile
+                onNavigate={() => setMobileMenuOpen(false)}
+                onLogout={handleLogout}
+              />
             </div>
-          </div>
-        )}
+          </div>,
+            document.body,
+          )}
 
         {/* Main Content */}
         <main
