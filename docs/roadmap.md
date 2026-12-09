@@ -60,11 +60,11 @@ Single-source-of-truth roadmap for the monorepo (`backend/` Spring Boot 4.x + `f
   - [x] Design tokens (`tokens.css` → Tailwind CSS v4 `@theme inline`), typography (`IBM Plex Sans` + `IBM Plex Mono`), and Light/Dark `themeStore` (10 unit tests)
   - [x] Shared accessible UI primitives (`Button`, `Card`, `Badge`, `Input`, `Select`, `Pagination`, `Modal` with focus trap & `dirtyGuard`, decoupled `Toast`/`toastStore`, `EmptyState`, `Skeleton` — 9 unit tests)
   - [ ] Auth flow (Login, Register, Logout, auto-refresh session)
-  - [ ] Accounts & Categories management pages
+  - [x] Accounts & Categories management pages (8 accounts tests, 12 categories tests)
   - [x] Transactions list (filters, search, pagination) + Create/Edit/Delete modal (6 unit tests, formula-safe CSV export)
-  - [ ] Budgets management & progress bars
+  - [x] Budgets management & progress bars (14 unit tests)
   - [ ] Dashboard overview & interactive charts
-  - [ ] Settings (profile, password, active sessions)
+  - [x] Settings (profile, password, active sessions — 16 unit tests) & Admin Console (7 unit tests)
 
 ---
 

@@ -256,7 +256,7 @@ Expected: Exit code `0`.
 
 ### Task 7: Budgets & Alerts (`6/6` Budget Endpoints)
 
-- [ ] **Task 7 Complete**
+- [x] **Task 7 Complete**
 
 **Files:**
 - Create: `frontend/src/features/budgets/components/BudgetCard.tsx`
@@ -285,7 +285,7 @@ Expected: Exit code `0`.
 
 ### Task 8: Accounts & Categories Management
 
-- [ ] **Task 8 Complete**
+- [x] **Task 8 Complete**
 
 **Files:**
 - Create: `frontend/src/features/accounts/components/AccountModal.tsx`
@@ -314,7 +314,7 @@ Expected: Exit code `0`.
 
 ### Task 9: User Profile, Password & Active Sessions (`SettingsPage`)
 
-- [ ] **Task 9 Complete**
+- [x] **Task 9 Complete**
 
 **Files:**
 - Create: `frontend/src/features/settings/components/ProfileForm.tsx`
@@ -343,7 +343,7 @@ Expected: Exit code `0`.
 
 ### Task 10: Admin Console (`ROLE_ADMIN` — `13/13` Admin Endpoints)
 
-- [ ] **Task 10 Complete**
+- [x] **Task 10 Complete**
 
 **Files:**
 - Create: `frontend/src/features/admin/components/AdminUsersTab.tsx`
