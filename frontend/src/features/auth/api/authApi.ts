@@ -1,5 +1,6 @@
 import { apiClient } from '@/lib/api-client';
 import type { AuthUser } from '@/stores/authStore';
+import type { Session } from '@/types/domain';
 
 export interface LoginPayload {
   usernameOrEmail: string;
@@ -38,5 +39,12 @@ export const authApi = {
   },
   logout: async (refreshToken: string): Promise<void> => {
     await apiClient.post('/auth/logout', { refreshToken });
+  },
+  getSessions: async (): Promise<Session[]> => {
+    const { data } = await apiClient.get<Session[]>('/auth/sessions');
+    return data;
+  },
+  revokeSession: async (id: number): Promise<void> => {
+    await apiClient.delete(`/auth/sessions/${id}`);
   },
 };

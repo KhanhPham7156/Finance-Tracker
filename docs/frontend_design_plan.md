@@ -151,7 +151,7 @@ Expected: Exit code `0`.
 
 ### Task 4: Domain Types, Money Helpers & Typed API Clients
 
-- [ ] **Task 4 Complete**
+- [x] **Task 4 Complete**
 
 **Files:**
 - Modify: `frontend/src/lib/money.ts`
