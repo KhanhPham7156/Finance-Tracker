@@ -28,7 +28,7 @@ jobs:
         run: mvn -B test
 
   frontend:
-    name: Frontend (Lint & Build)
+    name: Frontend (Lint, Test & Build)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -49,6 +49,9 @@ jobs:
 
       - name: Run ESLint
         run: npm run lint
+
+      - name: Run unit tests
+        run: npm test
 
       - name: Build
         run: npm run build
