@@ -1,6 +1,7 @@
 package com.khanhpham.financetracker.service.impl;
 
 import com.khanhpham.financetracker.dto.request.CreateTransactionRequest;
+import com.khanhpham.financetracker.dto.request.TransactionFilterRequest;
 import com.khanhpham.financetracker.dto.request.UpdateTransactionRequest;
 import com.khanhpham.financetracker.dto.response.TransactionResponse;
 import com.khanhpham.financetracker.event.TransactionChangedEvent;
@@ -19,21 +20,38 @@ import com.khanhpham.financetracker.repository.CategoriesRepository;
 import com.khanhpham.financetracker.repository.ReceiptsRepository;
 import com.khanhpham.financetracker.repository.TransactionsRepository;
 import com.khanhpham.financetracker.repository.UsersRepository;
+import com.khanhpham.financetracker.repository.spec.TransactionSpecifications;
 import com.khanhpham.financetracker.service.TransactionsService;
 import com.khanhpham.financetracker.util.TransactionMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Locale;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class TransactionsServiceImpl implements TransactionsService {
+
+    private static final int MAX_PAGE_SIZE = 100;
+    private static final Set<String> ALLOWED_SORT_FIELDS = Set.of(
+            "transactionDate",
+            "amount",
+            "createdAt",
+            "updatedAt",
+            "merchant",
+            "id"
+    );
 
     private final TransactionsRepository transactionsRepository;
     private final UsersRepository usersRepository;
@@ -41,6 +59,58 @@ public class TransactionsServiceImpl implements TransactionsService {
     private final CategoriesRepository categoriesRepository;
     private final ReceiptsRepository receiptsRepository;
     private final ApplicationEventPublisher eventPublisher;
+
+    @Override
+    public Page<TransactionResponse> getTransactions(String username, TransactionFilterRequest filter) {
+        TransactionFilterRequest effectiveFilter = filter != null ? filter : new TransactionFilterRequest();
+        validateFilter(effectiveFilter);
+        Pageable pageable = buildPageable(effectiveFilter);
+
+        Users user = usersRepository.findByUsernameAndDeletedAtIsNull(username)
+                .orElseThrow(() -> new UsernameNotFoundException("User not found with username: " + username));
+
+        return transactionsRepository
+                .findAll(TransactionSpecifications.withFilters(user.getId(), effectiveFilter), pageable)
+                .map(TransactionMapper::toTransactionResponse);
+    }
+
+    private void validateFilter(TransactionFilterRequest filter) {
+        if (filter.getStartDate() != null && filter.getEndDate() != null
+                && filter.getStartDate().isAfter(filter.getEndDate())) {
+            throw new IllegalArgumentException("startDate must not be after endDate");
+        }
+        if (filter.getMinAmount() != null && filter.getMaxAmount() != null
+                && filter.getMinAmount().compareTo(filter.getMaxAmount()) > 0) {
+            throw new IllegalArgumentException("minAmount must not be greater than maxAmount");
+        }
+        if (filter.getPage() < 0) {
+            throw new IllegalArgumentException("page must be greater than or equal to 0");
+        }
+        if (filter.getSize() < 1) {
+            throw new IllegalArgumentException("size must be at least 1");
+        }
+    }
+
+    private Pageable buildPageable(TransactionFilterRequest filter) {
+        String sortBy = StringUtils.hasText(filter.getSortBy()) ? filter.getSortBy().trim() : "transactionDate";
+        if (!ALLOWED_SORT_FIELDS.contains(sortBy)) {
+            throw new IllegalArgumentException("Unsupported sortBy field: " + sortBy);
+        }
+
+        String sortDirRaw = StringUtils.hasText(filter.getSortDir()) ? filter.getSortDir().trim() : "desc";
+        Sort.Direction direction;
+        if ("asc".equalsIgnoreCase(sortDirRaw)) {
+            direction = Sort.Direction.ASC;
+        } else if ("desc".equalsIgnoreCase(sortDirRaw)) {
+            direction = Sort.Direction.DESC;
+        } else {
+            throw new IllegalArgumentException("Unsupported sortDir: " + sortDirRaw.toLowerCase(Locale.ROOT));
+        }
+
+        int size = Math.min(filter.getSize(), MAX_PAGE_SIZE);
+        Sort sort = Sort.by(direction, sortBy).and(Sort.by(Sort.Direction.DESC, "id"));
+        return PageRequest.of(filter.getPage(), size, sort);
+    }
 
     @Override
     @Transactional

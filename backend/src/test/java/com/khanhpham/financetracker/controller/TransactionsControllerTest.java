@@ -3,6 +3,7 @@ package com.khanhpham.financetracker.controller;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.khanhpham.financetracker.config.SecurityConfig;
+import com.khanhpham.financetracker.dto.request.TransactionFilterRequest;
 import com.khanhpham.financetracker.dto.request.UpdateTransactionRequest;
 import com.khanhpham.financetracker.dto.response.TransactionResponse;
 import com.khanhpham.financetracker.exception.GlobalExceptionHandler;
@@ -23,6 +24,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -30,6 +33,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -39,6 +43,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -530,6 +535,70 @@ class TransactionsControllerTest {
         mockMvc.perform(delete("/api/v1/transactions"))
                 .andExpect(status().isMethodNotAllowed())
                 .andExpect(jsonPath("$.status").value(405));
+
+        verifyNoInteractions(transactionsService);
+    }
+
+    @Test
+    @WithMockUser(username = "alice")
+    void getTransactions_whenValidFilters_returns200WithPageResponse() throws Exception {
+        TransactionResponse item = TransactionResponse.builder()
+                .id(100L)
+                .userId(1L)
+                .accountId(10L)
+                .accountName("Main Wallet")
+                .categoryId(20L)
+                .categoryName("Food & Dining")
+                .categoryType(CategoryType.EXPENSE)
+                .amount(new BigDecimal("199.95"))
+                .currencyCode("USD")
+                .merchant("Coffee Shop")
+                .transactionDate(LocalDate.of(2026, 11, 25))
+                .build();
+
+        when(transactionsService.getTransactions(eq("alice"), any(TransactionFilterRequest.class)))
+                .thenReturn(new PageImpl<>(List.of(item), PageRequest.of(0, 20), 1));
+
+        mockMvc.perform(get("/api/v1/transactions")
+                        .param("startDate", "2026-11-01")
+                        .param("endDate", "2026-11-30")
+                        .param("accountId", "10")
+                        .param("categoryId", "20")
+                        .param("type", "EXPENSE")
+                        .param("minAmount", "10.00")
+                        .param("maxAmount", "500.00")
+                        .param("search", "coffee")
+                        .param("page", "0")
+                        .param("size", "20")
+                        .param("sortBy", "transactionDate")
+                        .param("sortDir", "desc"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].id").value(100))
+                .andExpect(jsonPath("$.content[0].merchant").value("Coffee Shop"))
+                .andExpect(jsonPath("$.totalElements").value(1));
+
+        verify(transactionsService).getTransactions(eq("alice"), any(TransactionFilterRequest.class));
+    }
+
+    @Test
+    @WithMockUser(username = "alice")
+    void getTransactions_whenInvalidFilterThrowsIllegalArgument_returns400() throws Exception {
+        when(transactionsService.getTransactions(eq("alice"), any(TransactionFilterRequest.class)))
+                .thenThrow(new IllegalArgumentException("startDate must not be after endDate"));
+
+        mockMvc.perform(get("/api/v1/transactions")
+                        .param("startDate", "2026-12-10")
+                        .param("endDate", "2026-12-01"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value("startDate must not be after endDate"));
+    }
+
+    @Test
+    void getTransactions_whenUnauthenticated_returns401() throws Exception {
+        mockMvc.perform(get("/api/v1/transactions"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.status").value(401));
 
         verifyNoInteractions(transactionsService);
     }
