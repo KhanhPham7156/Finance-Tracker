@@ -184,7 +184,7 @@ Expected: Exit code `0`.
 
 ### Task 5: Dashboard & Full Analytics (`5/5` Analytics Endpoints)
 
-- [ ] **Task 5 Complete**
+- [x] **Task 5 Complete**
 
 **Files:**
 - Create: `frontend/src/features/dashboard/components/KpiStrip.tsx`
