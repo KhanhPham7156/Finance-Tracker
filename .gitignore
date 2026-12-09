@@ -72,3 +72,5 @@ tmp/
 temp/
 .cache/
 bin/
+
+.agents/skills/ui-ux-pro-max
