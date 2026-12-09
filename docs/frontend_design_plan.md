@@ -223,7 +223,7 @@ Expected: Exit code `0`.
 
 ### Task 6: Transactions Ledger (Full Filters, Responsive Table & Modal)
 
-- [ ] **Task 6 Complete**
+- [x] **Task 6 Complete**
 
 **Files:**
 - Create: `frontend/src/features/transactions/components/TransactionsToolbar.tsx`

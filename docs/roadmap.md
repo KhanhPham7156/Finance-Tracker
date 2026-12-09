@@ -61,7 +61,7 @@ Single-source-of-truth roadmap for the monorepo (`backend/` Spring Boot 4.x + `f
   - [x] Shared accessible UI primitives (`Button`, `Card`, `Badge`, `Input`, `Select`, `Pagination`, `Modal` with focus trap & `dirtyGuard`, decoupled `Toast`/`toastStore`, `EmptyState`, `Skeleton` — 9 unit tests)
   - [ ] Auth flow (Login, Register, Logout, auto-refresh session)
   - [ ] Accounts & Categories management pages
-  - [ ] Transactions list (filters, search, pagination) + Create/Edit/Delete modal
+  - [x] Transactions list (filters, search, pagination) + Create/Edit/Delete modal (6 unit tests, formula-safe CSV export)
   - [ ] Budgets management & progress bars
   - [ ] Dashboard overview & interactive charts
   - [ ] Settings (profile, password, active sessions)
