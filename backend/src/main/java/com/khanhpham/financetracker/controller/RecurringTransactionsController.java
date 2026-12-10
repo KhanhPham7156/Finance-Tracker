@@ -1,6 +1,7 @@
 package com.khanhpham.financetracker.controller;
 
 import com.khanhpham.financetracker.dto.request.CreateRecurringTransactionRequest;
+import com.khanhpham.financetracker.dto.request.UpdateRecurringTransactionRequest;
 import com.khanhpham.financetracker.dto.response.RecurringTransactionResponse;
 import com.khanhpham.financetracker.service.RecurringTransactionsService;
 import jakarta.validation.Valid;
@@ -10,7 +11,9 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -41,6 +44,16 @@ public class RecurringTransactionsController {
         String username = extractUsername(authentication);
         RecurringTransactionResponse response = recurringTransactionsService.createRecurringTransaction(username, request);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
+    @PutMapping("/{id}")
+    public ResponseEntity<RecurringTransactionResponse> updateRecurringTransaction(
+            Authentication authentication,
+            @PathVariable Long id,
+            @Valid @RequestBody UpdateRecurringTransactionRequest request) {
+        String username = extractUsername(authentication);
+        RecurringTransactionResponse response = recurringTransactionsService.updateRecurringTransaction(username, id, request);
+        return ResponseEntity.ok(response);
     }
 
     private String extractUsername(Authentication authentication) {

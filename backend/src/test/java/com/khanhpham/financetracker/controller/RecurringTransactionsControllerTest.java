@@ -4,10 +4,12 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.khanhpham.financetracker.config.SecurityConfig;
 import com.khanhpham.financetracker.dto.request.CreateRecurringTransactionRequest;
+import com.khanhpham.financetracker.dto.request.UpdateRecurringTransactionRequest;
 import com.khanhpham.financetracker.dto.response.RecurringTransactionResponse;
 import com.khanhpham.financetracker.exception.AccountNotFoundException;
 import com.khanhpham.financetracker.exception.CategoryNotFoundException;
 import com.khanhpham.financetracker.exception.GlobalExceptionHandler;
+import com.khanhpham.financetracker.exception.RecurringTransactionNotFoundException;
 import com.khanhpham.financetracker.model.Users;
 import com.khanhpham.financetracker.model.enums.CategoryType;
 import com.khanhpham.financetracker.model.enums.RecurringFrequency;
@@ -47,6 +49,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -95,6 +98,23 @@ class RecurringTransactionsControllerTest {
                 .frequency(RecurringFrequency.MONTHLY)
                 .startDate(LocalDate.of(2026, 12, 1))
                 .endDate(LocalDate.of(2027, 12, 1))
+                .isActive(true)
+                .build();
+    }
+
+    private UpdateRecurringTransactionRequest validUpdateRequest() {
+        return UpdateRecurringTransactionRequest.builder()
+                .accountId(10L)
+                .categoryId(20L)
+                .amount(new BigDecimal("1500000.00"))
+                .currencyCode("VND")
+                .merchant("EVN")
+                .location("HCMC")
+                .description("Monthly electricity")
+                .frequency(RecurringFrequency.MONTHLY)
+                .startDate(LocalDate.of(2026, 12, 1))
+                .endDate(LocalDate.of(2027, 12, 1))
+                .nextExecutionDate(LocalDate.of(2026, 12, 15))
                 .isActive(true)
                 .build();
     }
@@ -380,6 +400,195 @@ class RecurringTransactionsControllerTest {
                         .header("Authorization", "Bearer disabled-token")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(validCreateRequest())))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403));
+
+        verifyNoInteractions(recurringTransactionsService);
+    }
+
+    @Test
+    @WithMockUser(username = "alice")
+    void updateRecurringTransaction_whenValid_returns200WithUpdatedResponse() throws Exception {
+        RecurringTransactionResponse response = sampleResponse(100L, true);
+        when(recurringTransactionsService.updateRecurringTransaction(eq("alice"), eq(100L), any(UpdateRecurringTransactionRequest.class)))
+                .thenReturn(response);
+
+        mockMvc.perform(put("/api/v1/recurring-transactions/100")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(validUpdateRequest())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(100))
+                .andExpect(jsonPath("$.userId").value(1))
+                .andExpect(jsonPath("$.accountId").value(10))
+                .andExpect(jsonPath("$.categoryId").value(20))
+                .andExpect(jsonPath("$.amount").value(1500000.00))
+                .andExpect(jsonPath("$.currencyCode").value("VND"))
+                .andExpect(jsonPath("$.frequency").value("MONTHLY"))
+                .andExpect(jsonPath("$.isActive").value(true));
+
+        verify(recurringTransactionsService).updateRecurringTransaction(eq("alice"), eq(100L), any(UpdateRecurringTransactionRequest.class));
+    }
+
+    static Stream<Arguments> invalidUpdateRequests() {
+        return Stream.of(
+                Arguments.of("categoryId", (Consumer<UpdateRecurringTransactionRequest>) r -> r.setCategoryId(null)),
+                Arguments.of("amount", (Consumer<UpdateRecurringTransactionRequest>) r -> r.setAmount(null)),
+                Arguments.of("amount", (Consumer<UpdateRecurringTransactionRequest>) r -> r.setAmount(new BigDecimal("0.00"))),
+                Arguments.of("amount", (Consumer<UpdateRecurringTransactionRequest>) r -> r.setAmount(new BigDecimal("10.009"))),
+                Arguments.of("amount", (Consumer<UpdateRecurringTransactionRequest>) r -> r.setAmount(new BigDecimal("99999999999999999.99"))),
+                Arguments.of("currencyCode", (Consumer<UpdateRecurringTransactionRequest>) r -> r.setCurrencyCode("US")),
+                Arguments.of("currencyCode", (Consumer<UpdateRecurringTransactionRequest>) r -> r.setCurrencyCode("   ")),
+                Arguments.of("currencyCode", (Consumer<UpdateRecurringTransactionRequest>) r -> r.setCurrencyCode("123")),
+                Arguments.of("frequency", (Consumer<UpdateRecurringTransactionRequest>) r -> r.setFrequency(null)),
+                Arguments.of("merchant", (Consumer<UpdateRecurringTransactionRequest>) r -> r.setMerchant("M".repeat(256))),
+                Arguments.of("location", (Consumer<UpdateRecurringTransactionRequest>) r -> r.setLocation("L".repeat(256)))
+        );
+    }
+
+    @ParameterizedTest
+    @MethodSource("invalidUpdateRequests")
+    @WithMockUser(username = "alice")
+    void updateRecurringTransaction_whenBeanValidationFails_returns400(
+            String expectedField,
+            Consumer<UpdateRecurringTransactionRequest> mutator) throws Exception {
+        UpdateRecurringTransactionRequest request = validUpdateRequest();
+        mutator.accept(request);
+
+        mockMvc.perform(put("/api/v1/recurring-transactions/100")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.details." + expectedField).exists());
+
+        verifyNoInteractions(recurringTransactionsService);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "{invalid-json",
+            "{\"categoryId\":20,\"amount\":100.00,\"frequency\":\"DAILY\"}"
+    })
+    @WithMockUser(username = "alice")
+    void updateRecurringTransaction_whenMalformedJsonOrInvalidEnum_returns400(String rawBody) throws Exception {
+        mockMvc.perform(put("/api/v1/recurring-transactions/100")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(rawBody))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
+
+        verifyNoInteractions(recurringTransactionsService);
+    }
+
+    @Test
+    @WithMockUser(username = "alice")
+    void updateRecurringTransaction_whenMalformedIdPathVariable_returns400() throws Exception {
+        mockMvc.perform(put("/api/v1/recurring-transactions/abc")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(validUpdateRequest())))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
+
+        verifyNoInteractions(recurringTransactionsService);
+    }
+
+    @Test
+    @WithMockUser(username = "alice")
+    void updateRecurringTransaction_whenServiceThrowsIllegalArgument_returns400() throws Exception {
+        when(recurringTransactionsService.updateRecurringTransaction(eq("alice"), eq(100L), any(UpdateRecurringTransactionRequest.class)))
+                .thenThrow(new IllegalArgumentException("nextExecutionDate must not be before startDate"));
+
+        mockMvc.perform(put("/api/v1/recurring-transactions/100")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(validUpdateRequest())))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value("nextExecutionDate must not be before startDate"));
+    }
+
+    @Test
+    @WithMockUser(username = "alice")
+    void updateRecurringTransaction_whenScheduleNotFound_returns404() throws Exception {
+        when(recurringTransactionsService.updateRecurringTransaction(eq("alice"), eq(999L), any(UpdateRecurringTransactionRequest.class)))
+                .thenThrow(new RecurringTransactionNotFoundException("Recurring transaction not found with id: 999"));
+
+        mockMvc.perform(put("/api/v1/recurring-transactions/999")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(validUpdateRequest())))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.message").value("Recurring transaction not found with id: 999"));
+    }
+
+    @Test
+    @WithMockUser(username = "alice")
+    void updateRecurringTransaction_whenAccountNotFound_returns404() throws Exception {
+        when(recurringTransactionsService.updateRecurringTransaction(eq("alice"), eq(100L), any(UpdateRecurringTransactionRequest.class)))
+                .thenThrow(new AccountNotFoundException("Account not found with id: 10"));
+
+        mockMvc.perform(put("/api/v1/recurring-transactions/100")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(validUpdateRequest())))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.message").value("Account not found with id: 10"));
+    }
+
+    @Test
+    @WithMockUser(username = "alice")
+    void updateRecurringTransaction_whenCategoryNotFound_returns404() throws Exception {
+        when(recurringTransactionsService.updateRecurringTransaction(eq("alice"), eq(100L), any(UpdateRecurringTransactionRequest.class)))
+                .thenThrow(new CategoryNotFoundException("Category not found with id: 20"));
+
+        mockMvc.perform(put("/api/v1/recurring-transactions/100")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(validUpdateRequest())))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.message").value("Category not found with id: 20"));
+    }
+
+    @Test
+    @WithMockUser(username = "alice")
+    void updateRecurringTransaction_whenMissingIdPath_returns405() throws Exception {
+        mockMvc.perform(put("/api/v1/recurring-transactions")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(validUpdateRequest())))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(jsonPath("$.status").value(405));
+
+        verifyNoInteractions(recurringTransactionsService);
+    }
+
+    @Test
+    void updateRecurringTransaction_whenUnauthenticated_returns401() throws Exception {
+        mockMvc.perform(put("/api/v1/recurring-transactions/100")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(validUpdateRequest())))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.status").value(401));
+
+        verifyNoInteractions(recurringTransactionsService);
+    }
+
+    @Test
+    void updateRecurringTransaction_whenUserDisabled_returns403() throws Exception {
+        Users disabledUser = Users.builder()
+                .id(5L)
+                .username("disabled")
+                .email("disabled@example.com")
+                .password("encoded")
+                .role(UserRole.USER)
+                .isActive(false)
+                .build();
+        when(jwtUtils.validateJwtToken("disabled-token")).thenReturn(true);
+        when(jwtUtils.getUsernameFromJwtToken("disabled-token")).thenReturn("disabled");
+        when(userDetailsService.loadUserByUsername("disabled")).thenReturn(UserDetailsImpl.build(disabledUser));
+
+        mockMvc.perform(put("/api/v1/recurring-transactions/100")
+                        .header("Authorization", "Bearer disabled-token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(validUpdateRequest())))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.status").value(403));
 

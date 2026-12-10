@@ -1,9 +1,11 @@
 package com.khanhpham.financetracker.service.impl;
 
 import com.khanhpham.financetracker.dto.request.CreateRecurringTransactionRequest;
+import com.khanhpham.financetracker.dto.request.UpdateRecurringTransactionRequest;
 import com.khanhpham.financetracker.dto.response.RecurringTransactionResponse;
 import com.khanhpham.financetracker.exception.AccountNotFoundException;
 import com.khanhpham.financetracker.exception.CategoryNotFoundException;
+import com.khanhpham.financetracker.exception.RecurringTransactionNotFoundException;
 import com.khanhpham.financetracker.exception.UsernameNotFoundException;
 import com.khanhpham.financetracker.model.Accounts;
 import com.khanhpham.financetracker.model.Categories;
@@ -96,6 +98,92 @@ public class RecurringTransactionsServiceImpl implements RecurringTransactionsSe
                 saved.getId(), username, saved.getFrequency());
 
         return RecurringTransactionMapper.toResponse(saved);
+    }
+
+    @Override
+    @Transactional
+    public RecurringTransactionResponse updateRecurringTransaction(
+            String username,
+            Long id,
+            UpdateRecurringTransactionRequest request) {
+        Users user = findActiveUser(username);
+
+        RecurringTransactions schedule = recurringTransactionsRepository.findByIdAndUserIdAndDeletedAtIsNull(id, user.getId())
+                .orElseThrow(() -> new RecurringTransactionNotFoundException("Recurring transaction not found with id: " + id));
+
+        Accounts account = resolveTargetAccount(request.getAccountId(), schedule.getAccount(), user.getId());
+        Categories category = findAccessibleCategory(request.getCategoryId(), user.getId());
+
+        LocalDate startDate = request.getStartDate() != null ? request.getStartDate() : schedule.getStartDate();
+        LocalDate endDate = request.getEndDate();
+        if (endDate != null && endDate.isBefore(startDate)) {
+            throw new IllegalArgumentException("endDate must not be before startDate");
+        }
+
+        LocalDate nextExecutionDate = resolveNextExecutionDate(
+                request.getNextExecutionDate(),
+                schedule.getNextExecutionDate(),
+                startDate,
+                endDate
+        );
+
+        String currencyCode = resolveCurrencyCode(request.getCurrencyCode(), schedule.getCurrencyCode());
+        Boolean isActive = request.getIsActive() != null ? request.getIsActive() : schedule.getIsActive();
+
+        schedule.setAccount(account);
+        schedule.setCategory(category);
+        schedule.setAmount(request.getAmount());
+        schedule.setCurrencyCode(currencyCode);
+        schedule.setMerchant(trimToNull(request.getMerchant()));
+        schedule.setLocation(trimToNull(request.getLocation()));
+        schedule.setDescription(trimToNull(request.getDescription()));
+        schedule.setFrequency(request.getFrequency());
+        schedule.setStartDate(startDate);
+        schedule.setEndDate(endDate);
+        schedule.setNextExecutionDate(nextExecutionDate);
+        schedule.setIsActive(isActive);
+
+        RecurringTransactions saved = recurringTransactionsRepository.save(schedule);
+        log.info("Updated recurring transaction id={} for user={} frequency={}",
+                saved.getId(), username, saved.getFrequency());
+
+        return RecurringTransactionMapper.toResponse(saved);
+    }
+
+    private Accounts resolveTargetAccount(Long requestedAccountId, Accounts existingAccount, Long userId) {
+        if (requestedAccountId != null) {
+            return findOwnedActiveAccount(requestedAccountId, userId);
+        }
+        if (existingAccount == null
+                || existingAccount.getDeletedAt() != null
+                || !Boolean.TRUE.equals(existingAccount.getIsActive())) {
+            Long existingId = existingAccount != null ? existingAccount.getId() : null;
+            throw new AccountNotFoundException("Account is inactive or deleted with id: " + existingId);
+        }
+        return existingAccount;
+    }
+
+    private LocalDate resolveNextExecutionDate(
+            LocalDate requestedNextExecutionDate,
+            LocalDate existingNextExecutionDate,
+            LocalDate startDate,
+            LocalDate endDate) {
+        if (requestedNextExecutionDate != null) {
+            if (requestedNextExecutionDate.isBefore(startDate)) {
+                throw new IllegalArgumentException("nextExecutionDate must not be before startDate");
+            }
+            if (endDate != null && requestedNextExecutionDate.isAfter(endDate)) {
+                throw new IllegalArgumentException("nextExecutionDate must not be after endDate");
+            }
+            return requestedNextExecutionDate;
+        }
+
+        if (existingNextExecutionDate == null
+                || existingNextExecutionDate.isBefore(startDate)
+                || (endDate != null && existingNextExecutionDate.isAfter(endDate))) {
+            return startDate;
+        }
+        return existingNextExecutionDate;
     }
 
     private Users findActiveUser(String username) {
