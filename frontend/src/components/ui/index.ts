@@ -22,3 +22,4 @@ export {
   type SkeletonProps,
 } from './Skeleton';
 export { ToastViewport } from './Toast';
+export { ValenceLogo, type ValenceLogoProps } from './ValenceLogo';

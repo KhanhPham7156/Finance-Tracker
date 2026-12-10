@@ -17,7 +17,7 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react';
-import { Button } from '@/components/ui';
+import { Button, ValenceLogo } from '@/components/ui';
 import { authApi } from '@/features/auth/api/authApi';
 import { cn } from '@/lib/cn';
 import { useAuthStore } from '@/stores/authStore';
@@ -387,7 +387,7 @@ export function AppLayout() {
       >
         <div className="flex h-16 items-center gap-2.5 border-b border-border px-5">
           <span className="flex size-8 items-center justify-center rounded-md bg-accent text-on-accent shadow-sm">
-            <Wallet className="size-4" aria-hidden="true" />
+            <ValenceLogo className="size-5" />
           </span>
           <span className="truncate text-sm font-semibold tracking-tight text-foreground">
             Valence
@@ -494,7 +494,7 @@ export function AppLayout() {
               <div className="flex h-16 items-center justify-between border-b border-border px-4">
                 <div className="flex items-center gap-2.5">
                   <span className="flex size-8 items-center justify-center rounded-md bg-accent text-on-accent">
-                    <Wallet className="size-4" aria-hidden="true" />
+                    <ValenceLogo className="size-5" />
                   </span>
                   <span className="text-sm font-semibold tracking-tight text-foreground">
                     Valence

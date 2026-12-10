@@ -12,9 +12,8 @@ import {
   Moon,
   Sun,
   User,
-  Wallet,
 } from 'lucide-react';
-import { Button, Card, Input } from '@/components/ui';
+import { Button, Card, Input, ValenceLogo } from '@/components/ui';
 import { authApi } from '@/features/auth/api/authApi';
 import {
   extractApiErrorMessage,
@@ -124,7 +123,7 @@ export function RegisterPage() {
         <div className="mb-6 text-center">
           <div className="flex items-center justify-center gap-2.5">
             <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-accent text-on-accent shadow-sm">
-              <Wallet className="size-4" aria-hidden="true" />
+              <ValenceLogo className="size-5" />
             </span>
             <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
               Create your account
