@@ -1,12 +1,17 @@
 package com.khanhpham.financetracker.controller;
 
+import com.khanhpham.financetracker.dto.request.CreateRecurringTransactionRequest;
 import com.khanhpham.financetracker.dto.response.RecurringTransactionResponse;
 import com.khanhpham.financetracker.service.RecurringTransactionsService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -27,6 +32,15 @@ public class RecurringTransactionsController {
         String username = extractUsername(authentication);
         List<RecurringTransactionResponse> responses = recurringTransactionsService.getRecurringTransactions(username, isActive);
         return ResponseEntity.ok(responses);
+    }
+
+    @PostMapping
+    public ResponseEntity<RecurringTransactionResponse> createRecurringTransaction(
+            Authentication authentication,
+            @Valid @RequestBody CreateRecurringTransactionRequest request) {
+        String username = extractUsername(authentication);
+        RecurringTransactionResponse response = recurringTransactionsService.createRecurringTransaction(username, request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
     private String extractUsername(Authentication authentication) {

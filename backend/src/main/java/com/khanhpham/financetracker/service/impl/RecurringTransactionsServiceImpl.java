@@ -1,7 +1,12 @@
 package com.khanhpham.financetracker.service.impl;
 
+import com.khanhpham.financetracker.dto.request.CreateRecurringTransactionRequest;
 import com.khanhpham.financetracker.dto.response.RecurringTransactionResponse;
+import com.khanhpham.financetracker.exception.AccountNotFoundException;
+import com.khanhpham.financetracker.exception.CategoryNotFoundException;
 import com.khanhpham.financetracker.exception.UsernameNotFoundException;
+import com.khanhpham.financetracker.model.Accounts;
+import com.khanhpham.financetracker.model.Categories;
 import com.khanhpham.financetracker.model.RecurringTransactions;
 import com.khanhpham.financetracker.model.Users;
 import com.khanhpham.financetracker.repository.AccountsRepository;
@@ -14,8 +19,11 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 
+import java.time.LocalDate;
 import java.util.List;
+import java.util.Locale;
 
 @Slf4j
 @Service
@@ -30,8 +38,7 @@ public class RecurringTransactionsServiceImpl implements RecurringTransactionsSe
 
     @Override
     public List<RecurringTransactionResponse> getRecurringTransactions(String username, Boolean isActive) {
-        Users user = usersRepository.findByUsernameAndDeletedAtIsNull(username)
-                .orElseThrow(() -> new UsernameNotFoundException("User not found with username: " + username));
+        Users user = findActiveUser(username);
 
         List<RecurringTransactions> schedules = (isActive == null)
                 ? recurringTransactionsRepository.findAllByUserIdAndDeletedAtIsNullOrderByNextExecutionDateAscIdAsc(user.getId())
@@ -43,5 +50,92 @@ public class RecurringTransactionsServiceImpl implements RecurringTransactionsSe
         return schedules.stream()
                 .map(RecurringTransactionMapper::toResponse)
                 .toList();
+    }
+
+    @Override
+    @Transactional
+    public RecurringTransactionResponse createRecurringTransaction(String username, CreateRecurringTransactionRequest request) {
+        return createRecurringTransaction(username, request, LocalDate.now());
+    }
+
+    RecurringTransactionResponse createRecurringTransaction(
+            String username,
+            CreateRecurringTransactionRequest request,
+            LocalDate referenceDate) {
+        Users user = findActiveUser(username);
+        Accounts account = findOwnedActiveAccount(request.getAccountId(), user.getId());
+        Categories category = findAccessibleCategory(request.getCategoryId(), user.getId());
+
+        LocalDate startDate = request.getStartDate() != null ? request.getStartDate() : referenceDate;
+        LocalDate endDate = request.getEndDate();
+        if (endDate != null && endDate.isBefore(startDate)) {
+            throw new IllegalArgumentException("endDate must not be before startDate");
+        }
+
+        String currencyCode = resolveCurrencyCode(request.getCurrencyCode(), account.getCurrencyCode());
+        Boolean isActive = request.getIsActive() != null ? request.getIsActive() : Boolean.TRUE;
+
+        RecurringTransactions schedule = RecurringTransactions.builder()
+                .user(user)
+                .account(account)
+                .category(category)
+                .amount(request.getAmount())
+                .currencyCode(currencyCode)
+                .merchant(trimToNull(request.getMerchant()))
+                .location(trimToNull(request.getLocation()))
+                .description(trimToNull(request.getDescription()))
+                .frequency(request.getFrequency())
+                .startDate(startDate)
+                .endDate(endDate)
+                .nextExecutionDate(startDate)
+                .isActive(isActive)
+                .build();
+
+        RecurringTransactions saved = recurringTransactionsRepository.save(schedule);
+        log.info("Created recurring transaction id={} for user={} frequency={}",
+                saved.getId(), username, saved.getFrequency());
+
+        return RecurringTransactionMapper.toResponse(saved);
+    }
+
+    private Users findActiveUser(String username) {
+        return usersRepository.findByUsernameAndDeletedAtIsNull(username)
+                .orElseThrow(() -> new UsernameNotFoundException("User not found with username: " + username));
+    }
+
+    private Accounts findOwnedActiveAccount(Long accountId, Long userId) {
+        Accounts account = accountsRepository.findByIdAndUserIdAndDeletedAtIsNull(accountId, userId)
+                .orElseThrow(() -> new AccountNotFoundException("Account not found with id: " + accountId));
+
+        if (!Boolean.TRUE.equals(account.getIsActive())) {
+            throw new AccountNotFoundException("Account is inactive with id: " + accountId);
+        }
+        return account;
+    }
+
+    private Categories findAccessibleCategory(Long categoryId, Long userId) {
+        Categories category = categoriesRepository.findByIdAndDeletedAtIsNull(categoryId)
+                .orElseThrow(() -> new CategoryNotFoundException("Category not found with id: " + categoryId));
+
+        boolean isAccessible = Boolean.TRUE.equals(category.getIsDefault())
+                || (category.getUser() != null && category.getUser().getId().equals(userId));
+        if (!isAccessible) {
+            throw new CategoryNotFoundException("Category not found with id: " + categoryId);
+        }
+        return category;
+    }
+
+    private String resolveCurrencyCode(String requestedCurrency, String fallbackCurrency) {
+        if (StringUtils.hasText(requestedCurrency)) {
+            return requestedCurrency.trim().toUpperCase(Locale.ROOT);
+        }
+        if (StringUtils.hasText(fallbackCurrency)) {
+            return fallbackCurrency.trim().toUpperCase(Locale.ROOT);
+        }
+        return "VND";
+    }
+
+    private String trimToNull(String value) {
+        return StringUtils.hasText(value) ? value.trim() : null;
     }
 }
