@@ -35,10 +35,11 @@ mvn -f backend/pom.xml test -Dtest=AuthControllerTest
 
 ## Frontend Verification (`frontend/`)
 
-`frontend/package.json` defines typechecking, linting, and production build scripts (no frontend unit test runner such as Vitest is configured yet):
+`frontend/package.json` defines typechecking, linting, unit testing (`node --experimental-strip-types --test`, 15 test files / 107 tests), and production build scripts:
 
 ```bash
 npm --prefix frontend run typecheck   # tsc --noEmit
 npm --prefix frontend run lint        # eslint .
+npm --prefix frontend test            # node --experimental-strip-types --test "src/**/*.test.ts"
 npm --prefix frontend run build       # tsc -b && vite build
 ```
