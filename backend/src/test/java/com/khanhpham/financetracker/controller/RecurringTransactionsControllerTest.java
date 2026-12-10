@@ -44,12 +44,16 @@ import java.util.stream.Stream;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -589,6 +593,81 @@ class RecurringTransactionsControllerTest {
                         .header("Authorization", "Bearer disabled-token")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(validUpdateRequest())))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403));
+
+        verifyNoInteractions(recurringTransactionsService);
+    }
+
+    @Test
+    @WithMockUser(username = "alice")
+    void deleteRecurringTransaction_whenValid_returns204NoContent() throws Exception {
+        doNothing().when(recurringTransactionsService).deleteRecurringTransaction("alice", 100L);
+
+        mockMvc.perform(delete("/api/v1/recurring-transactions/100"))
+                .andExpect(status().isNoContent())
+                .andExpect(content().string(""));
+
+        verify(recurringTransactionsService).deleteRecurringTransaction("alice", 100L);
+    }
+
+    @Test
+    @WithMockUser(username = "alice")
+    void deleteRecurringTransaction_whenMalformedIdPathVariable_returns400() throws Exception {
+        mockMvc.perform(delete("/api/v1/recurring-transactions/abc"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
+
+        verifyNoInteractions(recurringTransactionsService);
+    }
+
+    @Test
+    @WithMockUser(username = "alice")
+    void deleteRecurringTransaction_whenScheduleNotFound_returns404() throws Exception {
+        doThrow(new RecurringTransactionNotFoundException("Recurring transaction not found with id: 999"))
+                .when(recurringTransactionsService).deleteRecurringTransaction("alice", 999L);
+
+        mockMvc.perform(delete("/api/v1/recurring-transactions/999"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.message").value("Recurring transaction not found with id: 999"));
+    }
+
+    @Test
+    @WithMockUser(username = "alice")
+    void deleteRecurringTransaction_whenMissingIdPath_returns405() throws Exception {
+        mockMvc.perform(delete("/api/v1/recurring-transactions"))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(jsonPath("$.status").value(405));
+
+        verifyNoInteractions(recurringTransactionsService);
+    }
+
+    @Test
+    void deleteRecurringTransaction_whenUnauthenticated_returns401() throws Exception {
+        mockMvc.perform(delete("/api/v1/recurring-transactions/100"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.status").value(401));
+
+        verifyNoInteractions(recurringTransactionsService);
+    }
+
+    @Test
+    void deleteRecurringTransaction_whenUserDisabled_returns403() throws Exception {
+        Users disabledUser = Users.builder()
+                .id(5L)
+                .username("disabled")
+                .email("disabled@example.com")
+                .password("encoded")
+                .role(UserRole.USER)
+                .isActive(false)
+                .build();
+        when(jwtUtils.validateJwtToken("disabled-token")).thenReturn(true);
+        when(jwtUtils.getUsernameFromJwtToken("disabled-token")).thenReturn("disabled");
+        when(userDetailsService.loadUserByUsername("disabled")).thenReturn(UserDetailsImpl.build(disabledUser));
+
+        mockMvc.perform(delete("/api/v1/recurring-transactions/100")
+                        .header("Authorization", "Bearer disabled-token"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.status").value(403));
 

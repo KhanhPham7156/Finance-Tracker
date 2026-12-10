@@ -917,4 +917,45 @@ class RecurringTransactionsServiceImplTest {
                 .isInstanceOf(CategoryNotFoundException.class);
         verify(recurringTransactionsRepository, never()).save(any());
     }
+
+    @Test
+    void deleteRecurringTransaction_whenValid_setsDeletedAtAndDeactivatesAndSaves() {
+        RecurringTransactions existing = existingSchedule();
+        existing.setDeletedAt(null);
+        existing.setIsActive(true);
+
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("alice")).thenReturn(Optional.of(user));
+        when(recurringTransactionsRepository.findByIdAndUserIdAndDeletedAtIsNull(100L, 1L))
+                .thenReturn(Optional.of(existing));
+        when(recurringTransactionsRepository.save(any(RecurringTransactions.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        recurringTransactionsService.deleteRecurringTransaction("alice", 100L);
+
+        ArgumentCaptor<RecurringTransactions> captor = ArgumentCaptor.forClass(RecurringTransactions.class);
+        verify(recurringTransactionsRepository).save(captor.capture());
+        RecurringTransactions saved = captor.getValue();
+        assertThat(saved.getDeletedAt()).isNotNull();
+        assertThat(saved.getIsActive()).isFalse();
+    }
+
+    @Test
+    void deleteRecurringTransaction_whenUserNotFound_throwsUsernameNotFoundException() {
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("missing")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> recurringTransactionsService.deleteRecurringTransaction("missing", 100L))
+                .isInstanceOf(UsernameNotFoundException.class);
+        verifyNoInteractions(recurringTransactionsRepository);
+    }
+
+    @Test
+    void deleteRecurringTransaction_whenScheduleNotFoundOrOwnedByAnotherUser_throwsRecurringTransactionNotFoundException() {
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("alice")).thenReturn(Optional.of(user));
+        when(recurringTransactionsRepository.findByIdAndUserIdAndDeletedAtIsNull(999L, 1L))
+                .thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> recurringTransactionsService.deleteRecurringTransaction("alice", 999L))
+                .isInstanceOf(RecurringTransactionNotFoundException.class);
+        verify(recurringTransactionsRepository, never()).save(any());
+    }
 }

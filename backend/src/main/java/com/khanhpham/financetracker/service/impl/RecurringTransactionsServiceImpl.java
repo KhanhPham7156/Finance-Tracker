@@ -24,6 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Locale;
 
@@ -148,6 +149,20 @@ public class RecurringTransactionsServiceImpl implements RecurringTransactionsSe
                 saved.getId(), username, saved.getFrequency());
 
         return RecurringTransactionMapper.toResponse(saved);
+    }
+
+    @Override
+    @Transactional
+    public void deleteRecurringTransaction(String username, Long id) {
+        Users user = findActiveUser(username);
+
+        RecurringTransactions schedule = recurringTransactionsRepository.findByIdAndUserIdAndDeletedAtIsNull(id, user.getId())
+                .orElseThrow(() -> new RecurringTransactionNotFoundException("Recurring transaction not found with id: " + id));
+
+        schedule.setDeletedAt(LocalDateTime.now());
+        schedule.setIsActive(false);
+        recurringTransactionsRepository.save(schedule);
+        log.info("Soft deleted recurring transaction id={} for user={}", schedule.getId(), username);
     }
 
     private Accounts resolveTargetAccount(Long requestedAccountId, Accounts existingAccount, Long userId) {

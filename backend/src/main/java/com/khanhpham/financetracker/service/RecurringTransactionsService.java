@@ -13,4 +13,6 @@ public interface RecurringTransactionsService {
     RecurringTransactionResponse createRecurringTransaction(String username, CreateRecurringTransactionRequest request);
 
     RecurringTransactionResponse updateRecurringTransaction(String username, Long id, UpdateRecurringTransactionRequest request);
+
+    void deleteRecurringTransaction(String username, Long id);
 }
