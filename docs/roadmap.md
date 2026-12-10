@@ -8,9 +8,9 @@ Single-source-of-truth roadmap for the monorepo (`backend/` Spring Boot 4.x + `f
 
 ## Current Status
 
-- **Implemented (Backend & Core Infrastructure):** Auth & Sessions, User Profile, RBAC & Rate Limiting, Accounts CRUD, Categories CRUD & Tree, Transactions Full CRUD + Filter/Search/Pagination, Budgets CRUD, Progress & Alerts, Dashboard Analytics API (`/api/v1/analytics`: `summary`, `categories`, `balance-history`, `top-categories`, `comparison`), Event-driven Balance Sync, and GitHub Actions CI (`.github/workflows/ci.yml`).
-- **Implemented (Web Frontend):** Full React 19 + TypeScript SPA wired to `/api/v1` — Design tokens & Light/Dark theme, accessible UI primitives, Auth flow (Login, Register, Logout, auto-refresh session), Dashboard & 5-endpoint Analytics, Transactions Ledger (filters, pagination, modal, formula-safe CSV export), Budgets & Alerts, Accounts & Categories management, User Settings & Active Sessions, and Admin Console (`ROLE_ADMIN`).
-- **Planned:** Receipt Upload & OCR pipeline (`Receipts` entity, `OCRStatus` enum, and `ReceiptsRepository` exist in the data layer; service/controller not implemented), Forgot/Reset password & Email verification, Recurring transactions, Redis caching, Testcontainers, Observability, Frontend Dockerfile, Automation/AI, Mobile App (Expo).
+- **Implemented (Backend & Core Infrastructure):** Auth & Sessions, User Profile, RBAC & Rate Limiting, Accounts CRUD, Categories CRUD & Tree, Transactions Full CRUD + Filter/Search/Pagination, Recurring Transactions CRUD (`WEEKLY`/`MONTHLY` schedules), Budgets CRUD, Progress & Alerts, Dashboard Analytics API (`/api/v1/analytics`: `summary`, `categories`, `balance-history`, `top-categories`, `comparison`), Event-driven Balance Sync, and GitHub Actions CI (`.github/workflows/ci.yml`).
+- **Implemented (Web Frontend):** Full React 19 + TypeScript SPA wired to `/api/v1` — Design tokens & Light/Dark theme, accessible UI primitives, Auth flow (Login, Register, Logout, auto-refresh session), Dashboard & 5-endpoint Analytics, Transactions Ledger (filters, search, pagination, modal, formula-safe CSV export), Budgets & Alerts, Accounts & Categories management, User Settings & Active Sessions, and Admin Console (`ROLE_ADMIN`).
+- **Planned:** Receipt Upload & OCR pipeline (`Receipts` entity, `OCRStatus` enum, and `ReceiptsRepository` exist in the data layer; service/controller not implemented), Forgot/Reset password & Email verification, Redis caching, Testcontainers, Observability, Frontend Dockerfile, Automation/AI, Mobile App (Expo).
 
 ---
 
@@ -37,7 +37,7 @@ Single-source-of-truth roadmap for the monorepo (`backend/` Spring Boot 4.x + `f
 - [x] Full CRUD (`POST`, `GET`, `GET /{id}`, `PUT /{id}`, `DELETE /{id}` soft-delete)
 - [x] Advanced filtering, search & pagination via JPA `Specification` (`startDate`, `endDate`, `accountId`, `categoryId`, `type`, `minAmount`, `maxAmount`, `search`)
 - [x] Automatic account balance recalculation on create / update / delete
-- [ ] Recurring transactions (weekly/monthly schedules)
+- [x] Recurring transactions (weekly/monthly schedules CRUD API)
 - [ ] Tags & CSV/Excel import-export
 
 ---
@@ -70,7 +70,7 @@ Single-source-of-truth roadmap for the monorepo (`backend/` Spring Boot 4.x + `f
 
 ## Phase 6 — Hardening, Caching & DevOps
 - [x] `backend/Dockerfile` (multi-stage Temurin 21) & local `docker-compose.yml` (`postgres` + `app`)
-- [x] Backend test base (JUnit 5 + Mockito — 396 active tests passing across Auth, Users, Accounts, Categories, Transactions, Budgets, Analytics, Admin & Balance sync)
+- [x] Backend test base (JUnit 5 + Mockito — 507 active tests passing across Auth, Users, Accounts, Categories, Transactions, Recurring Transactions, Budgets, Analytics, Admin & Balance sync; 1 DB-dependent context test disabled)
 - [x] Frontend unit test suite (Node test runner — 107 tests across 43 suites passing)
 - [x] GitHub Actions CI (`.github/workflows/ci.yml` — Backend Maven tests + Frontend ESLint, unit tests & production build)
 - [ ] Frontend `Dockerfile` (Nginx) + full-stack `docker-compose.yml`

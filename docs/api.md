@@ -78,10 +78,10 @@ Base URL: `/api/v1` — Organized by phase to align 1:1 with [`docs/roadmap.md`]
 | DELETE | `/api/v1/transactions/{id}` | - | Soft delete transaction (recalculates balance) | ✅ Implemented |
 | POST | `/api/v1/transactions/import` | - | Import transactions from CSV file | ⏳ Planned |
 | GET | `/api/v1/transactions/export` | `format` (`csv`/`xlsx`), filter params | Export filtered transactions to CSV/Excel | ⏳ Planned |
-| GET | `/api/v1/recurring-transactions` | - | List recurring weekly/monthly transaction schedules | ⏳ Planned |
-| POST | `/api/v1/recurring-transactions` | - | Create a recurring transaction schedule | ⏳ Planned |
-| PUT | `/api/v1/recurring-transactions/{id}` | - | Update a recurring transaction schedule | ⏳ Planned |
-| DELETE | `/api/v1/recurring-transactions/{id}` | - | Delete/deactivate a recurring transaction schedule | ⏳ Planned |
+| GET | `/api/v1/recurring-transactions` | `isActive` (`true`\|`false`, optional) | List recurring weekly/monthly transaction schedules | ✅ Implemented |
+| POST | `/api/v1/recurring-transactions` | - | Create a recurring transaction schedule | ✅ Implemented |
+| PUT | `/api/v1/recurring-transactions/{id}` | - | Update a recurring transaction schedule | ✅ Implemented |
+| DELETE | `/api/v1/recurring-transactions/{id}` | - | Delete/deactivate a recurring transaction schedule | ✅ Implemented |
 
 ---
 
