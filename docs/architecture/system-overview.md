@@ -2,7 +2,7 @@
 
 ## Architectural Style
 
-Personal Finance Manager is structured as a **monorepo** containing a **modular monolithic REST API** (`backend/`) and a **feature-based Single Page Application** (`frontend/`), backed by a single **PostgreSQL 16** database.
+Valence is structured as a **monorepo** containing a **modular monolithic REST API** (`backend/`) and a **feature-based Single Page Application** (`frontend/`), backed by a single **PostgreSQL 16** database.
 
 - **Backend (`backend/`):** Layered architecture (`Controller → Service → Repository → Database`) augmented with Spring application domain events (`TransactionChangedEvent` → `AccountBalanceEventListener`) for decoupled side effects.
 - **Frontend (`frontend/`):** React 19 SPA with Vite 6, TypeScript, TanStack Query for server state, Zustand for auth state, and Axios interceptors for JWT attachment and `401` refresh-token rotation.

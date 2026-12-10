@@ -16,9 +16,9 @@ public class OpenApiConfig {
         final String securitySchemeName = "bearerAuth";
         return new OpenAPI()
                 .info(new Info()
-                        .title("Personal Finance Manager API")
+                        .title("Valence API")
                         .version("1.0")
-                        .description("API documentation for Personal Finance Manager application."))
+                        .description("API documentation for Valence personal finance application."))
                 .addSecurityItem(new SecurityRequirement().addList(securitySchemeName))
                 .components(new Components()
                         .addSecuritySchemes(securitySchemeName,

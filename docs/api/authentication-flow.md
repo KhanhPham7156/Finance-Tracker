@@ -1,6 +1,6 @@
 # Authentication Flow
 
-Personal Finance Manager uses **stateless JWT access tokens** combined with **database-backed rotating refresh tokens** (`refresh_tokens` table).
+Valence uses **stateless JWT access tokens** combined with **database-backed rotating refresh tokens** (`refresh_tokens` table).
 
 ---
 

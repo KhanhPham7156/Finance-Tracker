@@ -1,4 +1,4 @@
-# Roadmap — Personal Finance Manager
+# Roadmap — Valence
 
 Single-source-of-truth roadmap for the monorepo (`backend/` Spring Boot 4.x + `frontend/` React 19 / TypeScript / Vite).
 
@@ -8,9 +8,9 @@ Single-source-of-truth roadmap for the monorepo (`backend/` Spring Boot 4.x + `f
 
 ## Current Status
 
-- **Implemented (Backend & Core Infrastructure):** Auth & Sessions, User Profile, RBAC & Rate Limiting, Accounts CRUD, Categories CRUD & Tree, Transactions Full CRUD + Filter/Search/Pagination, Budgets CRUD, Progress & Alerts, Dashboard Analytics API (`/api/v1/analytics`: `summary`, `categories`, `balance-history`, `top-categories`, `comparison`), Event-driven Balance Sync, and `frontend/` core infrastructure (`api-client.ts`, `authStore`, `money.ts`, `router.tsx`, `AppLayout`).
-- **In Progress (Frontend UI Wiring):** `LoginPage` and `RegisterPage` are currently form scaffolds, and all authenticated domain pages (`DashboardPage`, `AccountsPage`, `TransactionsPage`, `BudgetsPage`, `CategoriesPage`, `SettingsPage`) currently render `PagePlaceholder`.
-- **Planned:** Receipt Upload & OCR pipeline (`Receipts` entity, `OCRStatus` enum, and `ReceiptsRepository` exist in the data layer; service/controller not implemented), Redis caching, Observability, CI/CD, Automation/AI, Mobile App (Expo).
+- **Implemented (Backend & Core Infrastructure):** Auth & Sessions, User Profile, RBAC & Rate Limiting, Accounts CRUD, Categories CRUD & Tree, Transactions Full CRUD + Filter/Search/Pagination, Budgets CRUD, Progress & Alerts, Dashboard Analytics API (`/api/v1/analytics`: `summary`, `categories`, `balance-history`, `top-categories`, `comparison`), Event-driven Balance Sync, and GitHub Actions CI (`.github/workflows/ci.yml`).
+- **Implemented (Web Frontend):** Full React 19 + TypeScript SPA wired to `/api/v1` — Design tokens & Light/Dark theme, accessible UI primitives, Auth flow (Login, Register, Logout, auto-refresh session), Dashboard & 5-endpoint Analytics, Transactions Ledger (filters, pagination, modal, formula-safe CSV export), Budgets & Alerts, Accounts & Categories management, User Settings & Active Sessions, and Admin Console (`ROLE_ADMIN`).
+- **Planned:** Receipt Upload & OCR pipeline (`Receipts` entity, `OCRStatus` enum, and `ReceiptsRepository` exist in the data layer; service/controller not implemented), Forgot/Reset password & Email verification, Recurring transactions, Redis caching, Testcontainers, Observability, Frontend Dockerfile, Automation/AI, Mobile App (Expo).
 
 ---
 
@@ -49,21 +49,21 @@ Single-source-of-truth roadmap for the monorepo (`backend/` Spring Boot 4.x + `f
 
 ---
 
-## Phase 5 — Dashboard Analytics & Web Frontend (Current Focus)
+## Phase 5 — Dashboard Analytics & Web Frontend (Completed)
 - [x] **Analytics API (`/api/v1/analytics`):**
   - [x] `GET /summary` — total income, expense, net cash flow, savings rate by period
   - [x] `GET /categories` — spending/income breakdown (%) for pie/donut chart
   - [x] `GET /balance-history` — net worth / account balance over time for line chart
   - [x] `GET /top-categories` & `GET /comparison` (this month vs last month)
-- [ ] **Web Frontend (`frontend/`):**
+- [x] **Web Frontend (`frontend/`):**
   - [x] Monorepo setup & Vite + React 19 + TypeScript + Tailwind CSS v4 + TanStack Query + Axios JWT refresh + Zustand + `decimal.js` + Recharts
   - [x] Design tokens (`tokens.css` → Tailwind CSS v4 `@theme inline`), typography (`IBM Plex Sans` + `IBM Plex Mono`), and Light/Dark `themeStore` (10 unit tests)
   - [x] Shared accessible UI primitives (`Button`, `Card`, `Badge`, `Input`, `Select`, `Pagination`, `Modal` with focus trap & `dirtyGuard`, decoupled `Toast`/`toastStore`, `EmptyState`, `Skeleton` — 9 unit tests)
-  - [ ] Auth flow (Login, Register, Logout, auto-refresh session)
+  - [x] Auth flow (Login, Register, Logout, auto-refresh session)
   - [x] Accounts & Categories management pages (8 accounts tests, 12 categories tests)
   - [x] Transactions list (filters, search, pagination) + Create/Edit/Delete modal (6 unit tests, formula-safe CSV export)
   - [x] Budgets management & progress bars (14 unit tests)
-  - [ ] Dashboard overview & interactive charts
+  - [x] Dashboard overview & interactive charts (5/5 analytics endpoints)
   - [x] Settings (profile, password, active sessions — 16 unit tests) & Admin Console (7 unit tests)
 
 ---
@@ -71,12 +71,14 @@ Single-source-of-truth roadmap for the monorepo (`backend/` Spring Boot 4.x + `f
 ## Phase 6 — Hardening, Caching & DevOps
 - [x] `backend/Dockerfile` (multi-stage Temurin 21) & local `docker-compose.yml` (`postgres` + `app`)
 - [x] Backend test base (JUnit 5 + Mockito — 396 active tests passing across Auth, Users, Accounts, Categories, Transactions, Budgets, Analytics, Admin & Balance sync)
+- [x] Frontend unit test suite (Node test runner — 107 tests across 43 suites passing)
+- [x] GitHub Actions CI (`.github/workflows/ci.yml` — Backend Maven tests + Frontend ESLint, unit tests & production build)
 - [ ] Frontend `Dockerfile` (Nginx) + full-stack `docker-compose.yml`
 - [ ] Unit & integration tests expansion (Testcontainers for PostgreSQL)
 - [ ] Redis caching (dashboard summary, category tree) & distributed rate limiting / lock
 - [ ] Scheduled jobs (clean expired refresh tokens, periodic summaries)
 - [ ] Security hardening (CORS policy, secure headers, account lockout, audit logs)
-- [ ] Observability (Spring Actuator, Prometheus, Grafana) & GitHub Actions CI/CD
+- [ ] Observability (Spring Actuator, Prometheus, Grafana) & CD pipeline
 
 ---
 

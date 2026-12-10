@@ -1,6 +1,6 @@
 <div align="center">
 
-# Personal Finance Manager
+# Valence
 
 **A modern, full-stack personal finance management monorepo built with Spring Boot 4, React 19, TypeScript, and PostgreSQL.**
 

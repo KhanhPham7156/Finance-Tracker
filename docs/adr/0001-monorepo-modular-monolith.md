@@ -7,7 +7,7 @@
 
 ## Context
 
-Personal Finance Manager consists of a Spring Boot 4.1 REST API (`backend/`) and a React 19 + TypeScript SPA (`frontend/`) backed by a single PostgreSQL 16 database (`docker-compose.yml`). Both parts share tightly coupled API contracts (`/api/v1/**`), monetary formatting conventions, and authentication flows.
+Valence consists of a Spring Boot 4.1 REST API (`backend/`) and a React 19 + TypeScript SPA (`frontend/`) backed by a single PostgreSQL 16 database (`docker-compose.yml`). Both parts share tightly coupled API contracts (`/api/v1/**`), monetary formatting conventions, and authentication flows.
 
 ## Decision
 

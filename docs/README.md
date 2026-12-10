@@ -1,6 +1,6 @@
-# Personal Finance Manager — Documentation
+# Valence — Documentation
 
-Welcome to the technical documentation for **Personal Finance Manager**, a full-stack monorepo application built with **Spring Boot 4.1 (Java 21)**, **React 19 (TypeScript)**, and **PostgreSQL 16**.
+Welcome to the technical documentation for **Valence**, a full-stack monorepo application built with **Spring Boot 4.1 (Java 21)**, **React 19 (TypeScript)**, and **PostgreSQL 16**.
 
 ---
 
@@ -8,9 +8,8 @@ Welcome to the technical documentation for **Personal Finance Manager**, a full-
 
 The project provides a REST API (`/api/v1`) for managing financial accounts, hierarchical income/expense categories, transactions with dynamic filtering, budgets with threshold alerts, and spending analytics, paired with a React SPA frontend scaffold.
 
-- **Implemented:** Backend REST API (Auth, Sessions, Users, Accounts, Categories, Transactions, Budgets, Analytics, Admin), JWT access + refresh token rotation, Bucket4j rate limiting, event-driven account balance recalculation, and frontend infrastructure (`api-client.ts`, `authStore`, `money.ts`, routing, layout).
-- **In Progress:** Wiring frontend feature pages (`LoginPage`, `RegisterPage`, and domain pages currently using `PagePlaceholder`) to the backend API.
-- **Planned:** Receipt upload & OCR processing (entity/enum exist in the data model; service/controller not yet implemented), Redis caching, observability, CI/CD, and AI assistant features.
+- **Implemented:** Backend REST API (Auth, Sessions, Users, Accounts, Categories, Transactions, Budgets, Analytics, Admin), JWT access + refresh token rotation, Bucket4j rate limiting, event-driven account balance recalculation, full React 19 + TypeScript Web Frontend (Auth, Dashboard & Analytics, Transactions, Budgets, Accounts, Categories, Settings, Admin Console), and GitHub Actions CI.
+- **Planned:** Receipt upload & OCR processing (entity/enum exist in the data model; service/controller not yet implemented), forgot/reset password & email verification, recurring transactions, Redis caching, observability, and AI assistant features.
 
 ---
 

@@ -390,7 +390,7 @@ export function AppLayout() {
             <Wallet className="size-4" aria-hidden="true" />
           </span>
           <span className="truncate text-sm font-semibold tracking-tight text-foreground">
-            Finance Tracker
+            Valence
           </span>
         </div>
 
@@ -424,7 +424,7 @@ export function AppLayout() {
               )}
             </Button>
             <span className="text-sm font-semibold tracking-tight text-foreground lg:hidden">
-              Finance Tracker
+              Valence
             </span>
           </div>
 
@@ -497,7 +497,7 @@ export function AppLayout() {
                     <Wallet className="size-4" aria-hidden="true" />
                   </span>
                   <span className="text-sm font-semibold tracking-tight text-foreground">
-                    Finance Tracker
+                    Valence
                   </span>
                 </div>
                 <Button

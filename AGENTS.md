@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-**Project Name:** Personal Finance Manager
+**Project Name:** Valence
 
 A full-stack monorepo web application (Spring Boot backend + React/TypeScript
 frontend) for personal finance management — tracking accounts, income/expenses,

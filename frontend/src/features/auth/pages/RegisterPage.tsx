@@ -79,7 +79,7 @@ export function RegisterPage() {
         setTokens(loginResponse.accessToken, loginResponse.refreshToken);
         setUser(loginResponse.user);
         showToast({
-          message: 'Account created. Welcome to Finance Tracker!',
+          message: 'Account created. Welcome to Valence!',
           variant: 'success',
         });
         navigate('/', { replace: true });

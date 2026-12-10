@@ -117,7 +117,7 @@ export function LoginPage() {
               <Wallet className="size-4" aria-hidden="true" />
             </span>
             <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
-              Sign in to Finance Tracker
+              Sign in to Valence
             </h1>
           </div>
           <p className="mt-2 text-sm text-muted-foreground">
