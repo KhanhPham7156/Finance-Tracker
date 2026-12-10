@@ -417,6 +417,72 @@ class RecurringTransactionsServiceImplTest {
     }
 
     @Test
+    void createRecurringTransaction_whenAccountCurrencyNull_fallsBackToVnd() {
+        account.setCurrencyCode(null);
+        CreateRecurringTransactionRequest request = CreateRecurringTransactionRequest.builder()
+                .accountId(10L)
+                .categoryId(20L)
+                .amount(new BigDecimal("100.00"))
+                .frequency(RecurringFrequency.WEEKLY)
+                .startDate(LocalDate.of(2026, 12, 10))
+                .build();
+
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("alice")).thenReturn(Optional.of(user));
+        when(accountsRepository.findByIdAndUserIdAndDeletedAtIsNull(10L, 1L)).thenReturn(Optional.of(account));
+        when(categoriesRepository.findByIdAndDeletedAtIsNull(20L)).thenReturn(Optional.of(expenseCategory));
+        when(recurringTransactionsRepository.save(any(RecurringTransactions.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        RecurringTransactionResponse response = recurringTransactionsService.createRecurringTransaction("alice", request);
+
+        assertThat(response.getCurrencyCode()).isEqualTo("VND");
+    }
+
+    @Test
+    void createRecurringTransaction_whenStartDateEqualsEndDate_succeeds() {
+        LocalDate sameDay = LocalDate.of(2026, 12, 15);
+        CreateRecurringTransactionRequest request = CreateRecurringTransactionRequest.builder()
+                .accountId(10L)
+                .categoryId(20L)
+                .amount(new BigDecimal("100.00"))
+                .frequency(RecurringFrequency.WEEKLY)
+                .startDate(sameDay)
+                .endDate(sameDay)
+                .build();
+
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("alice")).thenReturn(Optional.of(user));
+        when(accountsRepository.findByIdAndUserIdAndDeletedAtIsNull(10L, 1L)).thenReturn(Optional.of(account));
+        when(categoriesRepository.findByIdAndDeletedAtIsNull(20L)).thenReturn(Optional.of(expenseCategory));
+        when(recurringTransactionsRepository.save(any(RecurringTransactions.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        RecurringTransactionResponse response = recurringTransactionsService.createRecurringTransaction("alice", request);
+
+        assertThat(response.getStartDate()).isEqualTo(sameDay);
+        assertThat(response.getEndDate()).isEqualTo(sameDay);
+        assertThat(response.getNextExecutionDate()).isEqualTo(sameDay);
+    }
+
+    @Test
+    void createRecurringTransaction_whenStartDateOmittedAndEndDateBeforeReferenceDate_throwsIllegalArgumentException() {
+        LocalDate referenceDate = LocalDate.of(2026, 12, 15);
+        CreateRecurringTransactionRequest request = CreateRecurringTransactionRequest.builder()
+                .accountId(10L)
+                .categoryId(20L)
+                .amount(new BigDecimal("100.00"))
+                .frequency(RecurringFrequency.MONTHLY)
+                .startDate(null)
+                .endDate(LocalDate.of(2026, 12, 14))
+                .build();
+
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("alice")).thenReturn(Optional.of(user));
+        when(accountsRepository.findByIdAndUserIdAndDeletedAtIsNull(10L, 1L)).thenReturn(Optional.of(account));
+        when(categoriesRepository.findByIdAndDeletedAtIsNull(20L)).thenReturn(Optional.of(expenseCategory));
+
+        assertThatThrownBy(() -> recurringTransactionsService.createRecurringTransaction("alice", request, referenceDate))
+                .isInstanceOf(IllegalArgumentException.class);
+        verify(recurringTransactionsRepository, never()).save(any());
+    }
+
+    @Test
     void createRecurringTransaction_whenUserNotFound_throwsUsernameNotFoundException() {
         CreateRecurringTransactionRequest request = CreateRecurringTransactionRequest.builder()
                 .accountId(10L)
@@ -722,6 +788,100 @@ class RecurringTransactionsServiceImplTest {
     }
 
     @Test
+    void updateRecurringTransaction_whenStartDateEqualsEndDate_succeeds() {
+        LocalDate sameDay = LocalDate.of(2026, 12, 20);
+        RecurringTransactions existing = existingSchedule();
+        UpdateRecurringTransactionRequest request = UpdateRecurringTransactionRequest.builder()
+                .categoryId(20L)
+                .amount(new BigDecimal("100.00"))
+                .frequency(RecurringFrequency.MONTHLY)
+                .startDate(sameDay)
+                .endDate(sameDay)
+                .nextExecutionDate(null)
+                .build();
+
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("alice")).thenReturn(Optional.of(user));
+        when(recurringTransactionsRepository.findByIdAndUserIdAndDeletedAtIsNull(100L, 1L))
+                .thenReturn(Optional.of(existing));
+        lenient().when(accountsRepository.findByIdAndUserIdAndDeletedAtIsNull(10L, 1L)).thenReturn(Optional.of(account));
+        when(categoriesRepository.findByIdAndDeletedAtIsNull(20L)).thenReturn(Optional.of(expenseCategory));
+        when(recurringTransactionsRepository.save(any(RecurringTransactions.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        RecurringTransactionResponse response = recurringTransactionsService.updateRecurringTransaction("alice", 100L, request);
+
+        assertThat(response.getStartDate()).isEqualTo(sameDay);
+        assertThat(response.getEndDate()).isEqualTo(sameDay);
+        assertThat(response.getNextExecutionDate()).isEqualTo(sameDay);
+    }
+
+    @Test
+    void updateRecurringTransaction_whenExplicitNextExecutionDateEqualsStartOrEndDate_succeeds() {
+        LocalDate startDate = LocalDate.of(2026, 12, 10);
+        LocalDate endDate = LocalDate.of(2026, 12, 31);
+        RecurringTransactions existing = existingSchedule();
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("alice")).thenReturn(Optional.of(user));
+        when(recurringTransactionsRepository.findByIdAndUserIdAndDeletedAtIsNull(100L, 1L))
+                .thenReturn(Optional.of(existing));
+        lenient().when(accountsRepository.findByIdAndUserIdAndDeletedAtIsNull(10L, 1L)).thenReturn(Optional.of(account));
+        when(categoriesRepository.findByIdAndDeletedAtIsNull(20L)).thenReturn(Optional.of(expenseCategory));
+        when(recurringTransactionsRepository.save(any(RecurringTransactions.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        UpdateRecurringTransactionRequest atStartRequest = UpdateRecurringTransactionRequest.builder()
+                .categoryId(20L)
+                .amount(new BigDecimal("100.00"))
+                .frequency(RecurringFrequency.MONTHLY)
+                .startDate(startDate)
+                .endDate(endDate)
+                .nextExecutionDate(startDate)
+                .build();
+        RecurringTransactionResponse atStartResponse =
+                recurringTransactionsService.updateRecurringTransaction("alice", 100L, atStartRequest);
+        assertThat(atStartResponse.getNextExecutionDate()).isEqualTo(startDate);
+
+        UpdateRecurringTransactionRequest atEndRequest = UpdateRecurringTransactionRequest.builder()
+                .categoryId(20L)
+                .amount(new BigDecimal("100.00"))
+                .frequency(RecurringFrequency.MONTHLY)
+                .startDate(startDate)
+                .endDate(endDate)
+                .nextExecutionDate(endDate)
+                .build();
+        RecurringTransactionResponse atEndResponse =
+                recurringTransactionsService.updateRecurringTransaction("alice", 100L, atEndRequest);
+        assertThat(atEndResponse.getNextExecutionDate()).isEqualTo(endDate);
+    }
+
+    @Test
+    void updateRecurringTransaction_whenNextExecutionDateOmittedAndExistingNull_resetsToStartDate() {
+        RecurringTransactions existing = existingSchedule();
+        existing.setStartDate(LocalDate.of(2026, 12, 1));
+        existing.setNextExecutionDate(null);
+
+        UpdateRecurringTransactionRequest request = UpdateRecurringTransactionRequest.builder()
+                .categoryId(20L)
+                .amount(new BigDecimal("100.00"))
+                .frequency(RecurringFrequency.MONTHLY)
+                .startDate(LocalDate.of(2026, 12, 5))
+                .endDate(LocalDate.of(2027, 1, 5))
+                .nextExecutionDate(null)
+                .build();
+
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("alice")).thenReturn(Optional.of(user));
+        when(recurringTransactionsRepository.findByIdAndUserIdAndDeletedAtIsNull(100L, 1L))
+                .thenReturn(Optional.of(existing));
+        lenient().when(accountsRepository.findByIdAndUserIdAndDeletedAtIsNull(10L, 1L)).thenReturn(Optional.of(account));
+        when(categoriesRepository.findByIdAndDeletedAtIsNull(20L)).thenReturn(Optional.of(expenseCategory));
+        when(recurringTransactionsRepository.save(any(RecurringTransactions.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        RecurringTransactionResponse response = recurringTransactionsService.updateRecurringTransaction("alice", 100L, request);
+
+        assertThat(response.getNextExecutionDate()).isEqualTo(LocalDate.of(2026, 12, 5));
+    }
+
+    @Test
     void updateRecurringTransaction_whenExplicitNextExecutionDateBeforeStartDate_throwsIllegalArgumentException() {
         RecurringTransactions existing = existingSchedule();
         UpdateRecurringTransactionRequest request = UpdateRecurringTransactionRequest.builder()
@@ -887,6 +1047,46 @@ class RecurringTransactionsServiceImplTest {
 
         assertThatThrownBy(() -> recurringTransactionsService.updateRecurringTransaction("alice", 100L, request))
                 .isInstanceOf(AccountNotFoundException.class);
+        verify(recurringTransactionsRepository, never()).save(any());
+    }
+
+    @Test
+    void updateRecurringTransaction_whenTargetAccountNotFound_throwsAccountNotFoundException() {
+        RecurringTransactions existing = existingSchedule();
+        UpdateRecurringTransactionRequest request = UpdateRecurringTransactionRequest.builder()
+                .accountId(999L)
+                .categoryId(20L)
+                .amount(new BigDecimal("100.00"))
+                .frequency(RecurringFrequency.MONTHLY)
+                .build();
+
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("alice")).thenReturn(Optional.of(user));
+        when(recurringTransactionsRepository.findByIdAndUserIdAndDeletedAtIsNull(100L, 1L))
+                .thenReturn(Optional.of(existing));
+        when(accountsRepository.findByIdAndUserIdAndDeletedAtIsNull(999L, 1L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> recurringTransactionsService.updateRecurringTransaction("alice", 100L, request))
+                .isInstanceOf(AccountNotFoundException.class);
+        verify(recurringTransactionsRepository, never()).save(any());
+    }
+
+    @Test
+    void updateRecurringTransaction_whenCategoryNotFound_throwsCategoryNotFoundException() {
+        RecurringTransactions existing = existingSchedule();
+        UpdateRecurringTransactionRequest request = UpdateRecurringTransactionRequest.builder()
+                .categoryId(999L)
+                .amount(new BigDecimal("100.00"))
+                .frequency(RecurringFrequency.MONTHLY)
+                .build();
+
+        when(usersRepository.findByUsernameAndDeletedAtIsNull("alice")).thenReturn(Optional.of(user));
+        when(recurringTransactionsRepository.findByIdAndUserIdAndDeletedAtIsNull(100L, 1L))
+                .thenReturn(Optional.of(existing));
+        lenient().when(accountsRepository.findByIdAndUserIdAndDeletedAtIsNull(10L, 1L)).thenReturn(Optional.of(account));
+        when(categoriesRepository.findByIdAndDeletedAtIsNull(999L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> recurringTransactionsService.updateRecurringTransaction("alice", 100L, request))
+                .isInstanceOf(CategoryNotFoundException.class);
         verify(recurringTransactionsRepository, never()).save(any());
     }
 

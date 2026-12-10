@@ -36,6 +36,8 @@ import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import org.mockito.ArgumentCaptor;
+
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -287,15 +289,67 @@ class RecurringTransactionsControllerTest {
                 Arguments.of("categoryId", (Consumer<CreateRecurringTransactionRequest>) r -> r.setCategoryId(null)),
                 Arguments.of("amount", (Consumer<CreateRecurringTransactionRequest>) r -> r.setAmount(null)),
                 Arguments.of("amount", (Consumer<CreateRecurringTransactionRequest>) r -> r.setAmount(new BigDecimal("0.00"))),
+                Arguments.of("amount", (Consumer<CreateRecurringTransactionRequest>) r -> r.setAmount(new BigDecimal("-0.01"))),
                 Arguments.of("amount", (Consumer<CreateRecurringTransactionRequest>) r -> r.setAmount(new BigDecimal("10.009"))),
+                Arguments.of("amount", (Consumer<CreateRecurringTransactionRequest>) r -> r.setAmount(new BigDecimal("10.500"))),
                 Arguments.of("amount", (Consumer<CreateRecurringTransactionRequest>) r -> r.setAmount(new BigDecimal("99999999999999999.99"))),
                 Arguments.of("currencyCode", (Consumer<CreateRecurringTransactionRequest>) r -> r.setCurrencyCode("US")),
+                Arguments.of("currencyCode", (Consumer<CreateRecurringTransactionRequest>) r -> r.setCurrencyCode("")),
                 Arguments.of("currencyCode", (Consumer<CreateRecurringTransactionRequest>) r -> r.setCurrencyCode("   ")),
+                Arguments.of("currencyCode", (Consumer<CreateRecurringTransactionRequest>) r -> r.setCurrencyCode(" us")),
+                Arguments.of("currencyCode", (Consumer<CreateRecurringTransactionRequest>) r -> r.setCurrencyCode(" v ")),
+                Arguments.of("currencyCode", (Consumer<CreateRecurringTransactionRequest>) r -> r.setCurrencyCode("USDD")),
                 Arguments.of("currencyCode", (Consumer<CreateRecurringTransactionRequest>) r -> r.setCurrencyCode("123")),
                 Arguments.of("frequency", (Consumer<CreateRecurringTransactionRequest>) r -> r.setFrequency(null)),
                 Arguments.of("merchant", (Consumer<CreateRecurringTransactionRequest>) r -> r.setMerchant("M".repeat(256))),
                 Arguments.of("location", (Consumer<CreateRecurringTransactionRequest>) r -> r.setLocation("L".repeat(256)))
         );
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"0.01", "9999999999999999.99"})
+    @WithMockUser(username = "alice")
+    void createRecurringTransaction_whenValidBoundaryAmount_returns201(String amountValue) throws Exception {
+        CreateRecurringTransactionRequest request = validCreateRequest();
+        request.setAmount(new BigDecimal(amountValue));
+        RecurringTransactionResponse response = sampleResponse(100L, true);
+        response.setAmount(new BigDecimal(amountValue));
+        when(recurringTransactionsService.createRecurringTransaction(eq("alice"), any(CreateRecurringTransactionRequest.class)))
+                .thenReturn(response);
+
+        mockMvc.perform(post("/api/v1/recurring-transactions")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(100));
+
+        ArgumentCaptor<CreateRecurringTransactionRequest> captor = ArgumentCaptor.forClass(CreateRecurringTransactionRequest.class);
+        verify(recurringTransactionsService).createRecurringTransaction(eq("alice"), captor.capture());
+        org.assertj.core.api.Assertions.assertThat(captor.getValue().getAmount()).isEqualByComparingTo(amountValue);
+    }
+
+    @Test
+    @WithMockUser(username = "alice")
+    void createRecurringTransaction_whenMaxLengthMerchantAndLocation_returns201() throws Exception {
+        String maxMerchant = "M".repeat(255);
+        String maxLocation = "L".repeat(255);
+        CreateRecurringTransactionRequest request = validCreateRequest();
+        request.setMerchant(maxMerchant);
+        request.setLocation(maxLocation);
+        RecurringTransactionResponse response = sampleResponse(100L, true);
+        response.setMerchant(maxMerchant);
+        response.setLocation(maxLocation);
+        when(recurringTransactionsService.createRecurringTransaction(eq("alice"), any(CreateRecurringTransactionRequest.class)))
+                .thenReturn(response);
+
+        mockMvc.perform(post("/api/v1/recurring-transactions")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.merchant").value(maxMerchant))
+                .andExpect(jsonPath("$.location").value(maxLocation));
+
+        verify(recurringTransactionsService).createRecurringTransaction(eq("alice"), any(CreateRecurringTransactionRequest.class));
     }
 
     @ParameterizedTest
@@ -438,15 +492,67 @@ class RecurringTransactionsControllerTest {
                 Arguments.of("categoryId", (Consumer<UpdateRecurringTransactionRequest>) r -> r.setCategoryId(null)),
                 Arguments.of("amount", (Consumer<UpdateRecurringTransactionRequest>) r -> r.setAmount(null)),
                 Arguments.of("amount", (Consumer<UpdateRecurringTransactionRequest>) r -> r.setAmount(new BigDecimal("0.00"))),
+                Arguments.of("amount", (Consumer<UpdateRecurringTransactionRequest>) r -> r.setAmount(new BigDecimal("-0.01"))),
                 Arguments.of("amount", (Consumer<UpdateRecurringTransactionRequest>) r -> r.setAmount(new BigDecimal("10.009"))),
+                Arguments.of("amount", (Consumer<UpdateRecurringTransactionRequest>) r -> r.setAmount(new BigDecimal("10.500"))),
                 Arguments.of("amount", (Consumer<UpdateRecurringTransactionRequest>) r -> r.setAmount(new BigDecimal("99999999999999999.99"))),
                 Arguments.of("currencyCode", (Consumer<UpdateRecurringTransactionRequest>) r -> r.setCurrencyCode("US")),
+                Arguments.of("currencyCode", (Consumer<UpdateRecurringTransactionRequest>) r -> r.setCurrencyCode("")),
                 Arguments.of("currencyCode", (Consumer<UpdateRecurringTransactionRequest>) r -> r.setCurrencyCode("   ")),
+                Arguments.of("currencyCode", (Consumer<UpdateRecurringTransactionRequest>) r -> r.setCurrencyCode(" us")),
+                Arguments.of("currencyCode", (Consumer<UpdateRecurringTransactionRequest>) r -> r.setCurrencyCode(" v ")),
+                Arguments.of("currencyCode", (Consumer<UpdateRecurringTransactionRequest>) r -> r.setCurrencyCode("USDD")),
                 Arguments.of("currencyCode", (Consumer<UpdateRecurringTransactionRequest>) r -> r.setCurrencyCode("123")),
                 Arguments.of("frequency", (Consumer<UpdateRecurringTransactionRequest>) r -> r.setFrequency(null)),
                 Arguments.of("merchant", (Consumer<UpdateRecurringTransactionRequest>) r -> r.setMerchant("M".repeat(256))),
                 Arguments.of("location", (Consumer<UpdateRecurringTransactionRequest>) r -> r.setLocation("L".repeat(256)))
         );
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"0.01", "9999999999999999.99"})
+    @WithMockUser(username = "alice")
+    void updateRecurringTransaction_whenValidBoundaryAmount_returns200(String amountValue) throws Exception {
+        UpdateRecurringTransactionRequest request = validUpdateRequest();
+        request.setAmount(new BigDecimal(amountValue));
+        RecurringTransactionResponse response = sampleResponse(100L, true);
+        response.setAmount(new BigDecimal(amountValue));
+        when(recurringTransactionsService.updateRecurringTransaction(eq("alice"), eq(100L), any(UpdateRecurringTransactionRequest.class)))
+                .thenReturn(response);
+
+        mockMvc.perform(put("/api/v1/recurring-transactions/100")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(100));
+
+        ArgumentCaptor<UpdateRecurringTransactionRequest> captor = ArgumentCaptor.forClass(UpdateRecurringTransactionRequest.class);
+        verify(recurringTransactionsService).updateRecurringTransaction(eq("alice"), eq(100L), captor.capture());
+        org.assertj.core.api.Assertions.assertThat(captor.getValue().getAmount()).isEqualByComparingTo(amountValue);
+    }
+
+    @Test
+    @WithMockUser(username = "alice")
+    void updateRecurringTransaction_whenMaxLengthMerchantAndLocation_returns200() throws Exception {
+        String maxMerchant = "M".repeat(255);
+        String maxLocation = "L".repeat(255);
+        UpdateRecurringTransactionRequest request = validUpdateRequest();
+        request.setMerchant(maxMerchant);
+        request.setLocation(maxLocation);
+        RecurringTransactionResponse response = sampleResponse(100L, true);
+        response.setMerchant(maxMerchant);
+        response.setLocation(maxLocation);
+        when(recurringTransactionsService.updateRecurringTransaction(eq("alice"), eq(100L), any(UpdateRecurringTransactionRequest.class)))
+                .thenReturn(response);
+
+        mockMvc.perform(put("/api/v1/recurring-transactions/100")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.merchant").value(maxMerchant))
+                .andExpect(jsonPath("$.location").value(maxLocation));
+
+        verify(recurringTransactionsService).updateRecurringTransaction(eq("alice"), eq(100L), any(UpdateRecurringTransactionRequest.class));
     }
 
     @ParameterizedTest
