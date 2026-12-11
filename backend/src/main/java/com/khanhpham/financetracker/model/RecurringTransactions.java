@@ -14,7 +14,13 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "recurring_transactions")
+@Table(
+        name = "recurring_transactions",
+        indexes = {
+                @Index(name = "idx_recurring_user_deleted", columnList = "user_id, deleted_at"),
+                @Index(name = "idx_recurring_due_active", columnList = "is_active, deleted_at, next_execution_date")
+        }
+)
 @Data
 @NoArgsConstructor
 @AllArgsConstructor

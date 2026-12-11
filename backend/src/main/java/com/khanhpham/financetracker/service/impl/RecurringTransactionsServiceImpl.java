@@ -15,6 +15,7 @@ import com.khanhpham.financetracker.repository.AccountsRepository;
 import com.khanhpham.financetracker.repository.CategoriesRepository;
 import com.khanhpham.financetracker.repository.RecurringTransactionsRepository;
 import com.khanhpham.financetracker.repository.UsersRepository;
+import com.khanhpham.financetracker.security.SecurityUserContext;
 import com.khanhpham.financetracker.service.RecurringTransactionsService;
 import com.khanhpham.financetracker.util.RecurringTransactionMapper;
 import lombok.RequiredArgsConstructor;
@@ -78,8 +79,10 @@ public class RecurringTransactionsServiceImpl implements RecurringTransactionsSe
         String currencyCode = resolveCurrencyCode(request.getCurrencyCode(), account.getCurrencyCode());
         Boolean isActive = request.getIsActive() != null ? request.getIsActive() : Boolean.TRUE;
 
+        Users userRef = SecurityUserContext.resolveUserReference(username, user, usersRepository);
+
         RecurringTransactions schedule = RecurringTransactions.builder()
-                .user(user)
+                .user(userRef)
                 .account(account)
                 .category(category)
                 .amount(request.getAmount())
@@ -202,8 +205,7 @@ public class RecurringTransactionsServiceImpl implements RecurringTransactionsSe
     }
 
     private Users findActiveUser(String username) {
-        return usersRepository.findByUsernameAndDeletedAtIsNull(username)
-                .orElseThrow(() -> new UsernameNotFoundException("User not found with username: " + username));
+        return SecurityUserContext.resolveActiveUser(username, usersRepository);
     }
 
     private Accounts findOwnedActiveAccount(Long accountId, Long userId) {

@@ -21,6 +21,7 @@ import com.khanhpham.financetracker.repository.ReceiptsRepository;
 import com.khanhpham.financetracker.repository.TransactionsRepository;
 import com.khanhpham.financetracker.repository.UsersRepository;
 import com.khanhpham.financetracker.repository.spec.TransactionSpecifications;
+import com.khanhpham.financetracker.security.SecurityUserContext;
 import com.khanhpham.financetracker.service.TransactionsService;
 import com.khanhpham.financetracker.util.TransactionMapper;
 import lombok.RequiredArgsConstructor;
@@ -66,8 +67,7 @@ public class TransactionsServiceImpl implements TransactionsService {
         validateFilter(effectiveFilter);
         Pageable pageable = buildPageable(effectiveFilter);
 
-        Users user = usersRepository.findByUsernameAndDeletedAtIsNull(username)
-                .orElseThrow(() -> new UsernameNotFoundException("User not found with username: " + username));
+        Users user = SecurityUserContext.resolveActiveUser(username, usersRepository);
 
         return transactionsRepository
                 .findAll(TransactionSpecifications.withFilters(user.getId(), effectiveFilter), pageable)
@@ -116,8 +116,7 @@ public class TransactionsServiceImpl implements TransactionsService {
     @Transactional
     public TransactionResponse createTransaction(String username, CreateTransactionRequest request) {
 
-        Users user = usersRepository.findByUsernameAndDeletedAtIsNull(username)
-                .orElseThrow(() -> new UsernameNotFoundException("User not found with username: " + username));
+        Users user = SecurityUserContext.resolveActiveUser(username, usersRepository);
 
         Accounts account = accountsRepository.findByIdAndUserIdAndDeletedAtIsNull(request.getAccountId(), user.getId())
                 .orElseThrow(() -> new AccountNotFoundException("Account not found with id: " + request.getAccountId()));
@@ -166,8 +165,10 @@ public class TransactionsServiceImpl implements TransactionsService {
                 ? request.getDescription().trim()
                 : null;
 
+        Users userRef = SecurityUserContext.resolveUserReference(username, user, usersRepository);
+
         Transactions transaction = Transactions.builder()
-                .user(user)
+                .user(userRef)
                 .account(account)
                 .category(category)
                 .receipt(receipt)
@@ -189,8 +190,7 @@ public class TransactionsServiceImpl implements TransactionsService {
 
     @Override
     public TransactionResponse getTransactionById(String username, Long id) {
-        Users user = usersRepository.findByUsernameAndDeletedAtIsNull(username)
-                .orElseThrow(() -> new UsernameNotFoundException("User not found with username: " + username));
+        Users user = SecurityUserContext.resolveActiveUser(username, usersRepository);
 
         Transactions transaction = transactionsRepository.findByIdAndUserIdAndDeletedAtIsNull(id, user.getId())
                 .orElseThrow(() -> new TransactionNotFoundException("Transaction not found with id: " + id));
@@ -201,8 +201,7 @@ public class TransactionsServiceImpl implements TransactionsService {
     @Override
     @Transactional
     public TransactionResponse updateTransaction(String username, Long id, UpdateTransactionRequest request) {
-        Users user = usersRepository.findByUsernameAndDeletedAtIsNull(username)
-                .orElseThrow(() -> new UsernameNotFoundException("User not found with username: " + username));
+        Users user = SecurityUserContext.resolveActiveUser(username, usersRepository);
 
         Transactions transaction = transactionsRepository.findByIdAndUserIdAndDeletedAtIsNull(id, user.getId())
                 .orElseThrow(() -> new TransactionNotFoundException("Transaction not found with id: " + id));
@@ -261,8 +260,7 @@ public class TransactionsServiceImpl implements TransactionsService {
     @Override
     @Transactional
     public void deleteTransaction(String username, Long id) {
-        Users user = usersRepository.findByUsernameAndDeletedAtIsNull(username)
-                .orElseThrow(() -> new UsernameNotFoundException("User not found with username: " + username));
+        Users user = SecurityUserContext.resolveActiveUser(username, usersRepository);
 
         Transactions transaction = transactionsRepository.findByIdAndUserIdAndDeletedAtIsNull(id, user.getId())
                 .orElseThrow(() -> new TransactionNotFoundException("Transaction not found with id: " + id));

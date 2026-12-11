@@ -27,7 +27,18 @@ public class UserDetailsImpl implements UserDetails {
 
     private boolean isActive;
 
+    private String defaultCurrency;
+
     private Collection<? extends GrantedAuthority> authorities;
+
+    public UserDetailsImpl(Long id,
+                           String username,
+                           String email,
+                           String password,
+                           boolean isActive,
+                           Collection<? extends GrantedAuthority> authorities) {
+        this(id, username, email, password, isActive, null, authorities);
+    }
 
     public static UserDetailsImpl build(Users user) {
         List<GrantedAuthority> authorities = Collections.singletonList(
@@ -40,6 +51,7 @@ public class UserDetailsImpl implements UserDetails {
                 user.getEmail(),
                 user.getPassword(),
                 Boolean.TRUE.equals(user.getIsActive()),
+                user.getDefaultCurrency(),
                 authorities
         );
     }
