@@ -10,17 +10,17 @@ This document clearly separates **what is currently implemented** in the reposit
 
 `docker-compose.yml` defines two services on the default Compose bridge network:
 1. **`postgres` (`finance-tracker-db`):**
-   - Image: `postgres:16-alpine`
+   - Image: `postgres:16-alpine` (multi-arch, supports `linux/amd64` and `linux/arm64`)
    - Port: `${DB_PORT:-5432}:5432`
    - Persistence: Named volume `postgres_data:/var/lib/postgresql/data`
    - Health check: `pg_isready -U ${DB_USERNAME:-postgres} -d ${POSTGRES_DB:-finance_tracker}` (every `10s`, timeout `5s`, `5` retries)
 2. **`app` (`finance-tracker-app`):**
-   - Built from `backend/Dockerfile` (multi-stage build: `maven:3.9-eclipse-temurin-21` compiles the JAR with `-DskipTests`, then copies `app.jar` into `eclipse-temurin:21-jre-alpine`).
+   - Built from `backend/Dockerfile` (multi-stage build: `maven:3.9-eclipse-temurin-21` compiles the JAR with `-DskipTests`, then copies `app.jar` into `eclipse-temurin:21-jre-alpine`; both base images are multi-arch and build natively on Oracle Cloud `arm64` via `docker compose up -d --build`).
    - Depends on `postgres` with `condition: service_healthy`.
    - Port: `${APP_PORT:-8080}:8080`
    - Connects to `jdbc:postgresql://postgres:5432/${POSTGRES_DB:-finance_tracker}`.
 
-### Current Deployment Diagram
+### Local Development Diagram
 
 ```mermaid
 flowchart LR
@@ -39,11 +39,35 @@ flowchart LR
     DB --- VOL
 ```
 
-### Health Checks & Troubleshooting (Current)
+### Production Deployment Architecture
+
+```mermaid
+flowchart LR
+    USER["End User Browser"]
+    CF["Cloudflare Workers<br/>(https://valenceapp.dev<br/>frontend/wrangler.jsonc)"]
+
+    subgraph OracleARM ["Oracle Cloud ARM Instance (linux/arm64)"]
+        NGINX["Nginx + Certbot SSL<br/>(https://api.valenceapp.dev · :80/:443)"]
+        subgraph ProdCompose ["Docker Compose (docker-compose.yml)"]
+            APP["finance-tracker-app<br/>(Spring Boot 4.1 · :8080)"]
+            DB[("finance-tracker-db<br/>(postgres:16-alpine · :5432)")]
+            VOL[("Volume: postgres_data")]
+        end
+    end
+
+    USER -->|"HTTPS static SPA"| CF
+    USER -->|"HTTPS /api/v1"| NGINX
+    NGINX -->|"proxy_pass http://127.0.0.1:8080"| APP
+    APP -->|"JDBC :5432"| DB
+    DB --- VOL
+```
+
+### Health Checks, Deployment & CI Notes (Current)
 - **PostgreSQL health:** `docker compose ps` checks the `pg_isready` health check.
-- **Backend readiness:** Spring Boot Actuator (`/actuator/health`) is **not** currently included in `backend/pom.xml`. Verify backend startup via `docker compose logs -f app` or `http://localhost:8080/swagger-ui.html`.
-- **Frontend container:** There is currently **no** `frontend/Dockerfile` or Nginx service in `docker-compose.yml`.
-- **CI/CD:** There are currently **no** GitHub Actions workflows or automated deployment pipelines in the repository.
+- **Backend readiness:** Spring Boot Actuator (`/actuator/health`) is **not** currently included in `backend/pom.xml`. Verify backend startup via `docker compose logs -f app` or `/swagger-ui.html`.
+- **Frontend deployment:** Deployed as static assets on Cloudflare Workers (`frontend/wrangler.jsonc` with `workers_dev: false`, `preview_urls: false`, and SPA `not_found_handling` → `https://valenceapp.dev`), built with `VITE_API_BASE_URL=https://api.valenceapp.dev/api/v1`. There is no `frontend/Dockerfile` in `docker-compose.yml`.
+- **Backend & Reverse Proxy (Production):** Running on an Oracle Cloud ARM (`arm64`) instance via `docker compose up -d --build`, fronted by Nginx reverse proxy (`127.0.0.1:8080`) + Let's Encrypt SSL (`certbot`) at `https://api.valenceapp.dev`. Note on Oracle Ubuntu instances: ingress ports (`80`, `443`) must be opened in both the VCN Security List and OS `iptables` (inserted *above* the default `REJECT` rule).
+- **CI/CD:** GitHub Actions CI is configured in `.github/workflows/ci.yml` (`mvn -B test` on Java 21; `npm run lint`, `npm test`, `npm run build` on Node 22). Automated CD to the Oracle instance is not yet configured (manual `git pull && docker compose up -d --build`).
 
 ---
 
@@ -51,10 +75,8 @@ flowchart LR
 
 Before deploying this application to a production environment, address the following gaps (also tracked in Phase 6 of [`docs/roadmap.md`](../roadmap.md)):
 
-1. **Reverse Proxy & TLS Termination:** Place Nginx, Traefik, or a cloud load balancer in front of both the built frontend static bundle and the Spring Boot API to terminate HTTPS/TLS and route `/api/v1` and `/` on the same origin (or configure explicit CORS in `SecurityConfig`).
-2. **Frontend Containerization:** Add a multi-stage `frontend/Dockerfile` (`npm run build` → `nginx:alpine`) and wire it into a production Compose/orchestration manifest.
-3. **Database Migrations:** Replace `spring.jpa.hibernate.ddl-auto: update` with versioned **Flyway** or **Liquibase** migrations and set `ddl-auto: validate` in production.
-4. **Secrets Management:** Never use the `docker-compose.yml` fallback `JWT_SECRET` or `postgres/postgres` credentials in production; inject secrets via a secrets manager or deployment environment.
-5. **Observability & Health Probes:** Add `spring-boot-starter-actuator` (`/actuator/health`) and metrics (`/actuator/prometheus`) for container health checks and monitoring.
-6. **Distributed Rate Limiting & Caching:** Move Bucket4j state out of JVM `ConcurrentHashMap` into Redis if running multiple backend instances, and ensure trusted proxy headers are configured for `X-Forwarded-For`.
-7. **Automated CI/CD:** Add a pipeline (e.g., GitHub Actions) to run `mvn -f backend/pom.xml test`, `npm --prefix frontend run lint`, and `npm --prefix frontend run build` on pull requests.
+1. **Database Migrations:** Replace `spring.jpa.hibernate.ddl-auto: update` with versioned **Flyway** or **Liquibase** migrations and set `ddl-auto: validate` in production.
+2. **Secrets & Port Hardening:** Never use the `docker-compose.yml` fallback `JWT_SECRET` or `postgres/postgres` credentials in production; override them in the server's `.env` file. When running behind Nginx, avoid exposing port `5432` (PostgreSQL) or direct `:8080` publicly (bind to `127.0.0.1` or block in Security Lists/`iptables`).
+3. **Observability & Health Probes:** Add `spring-boot-starter-actuator` (`/actuator/health`) and metrics (`/actuator/prometheus`) for container health checks and monitoring.
+4. **Distributed Rate Limiting & Caching:** Move Bucket4j state out of JVM `ConcurrentHashMap` into Redis if running multiple backend instances, and ensure trusted proxy headers are configured for `X-Forwarded-For`.
+5. **Automated CD:** Extend `.github/workflows/ci.yml` with a CD job to automatically deploy `main` updates to the Oracle Cloud ARM instance.

@@ -77,7 +77,7 @@ Base URL: `/api/v1` — Organized by phase to align 1:1 with [`docs/roadmap.md`]
 | PUT | `/api/v1/transactions/{id}` | - | Update transaction (recalculates balance) | ✅ Implemented |
 | DELETE | `/api/v1/transactions/{id}` | - | Soft delete transaction (recalculates balance) | ✅ Implemented |
 | POST | `/api/v1/transactions/import` | - | Import transactions from CSV file | ⏳ Planned |
-| GET | `/api/v1/transactions/export` | `format` (`csv`/`xlsx`), filter params | Export filtered transactions to CSV/Excel | ⏳ Planned |
+| GET | `/api/v1/transactions/export` | `format` (`csv`/`xlsx`), filter params | Export filtered transactions to CSV/Excel *(client-side formula-safe CSV export is implemented on the frontend)* | ⏳ Planned |
 | GET | `/api/v1/recurring-transactions` | `isActive` (`true`\|`false`, optional) | List recurring weekly/monthly transaction schedules | ✅ Implemented |
 | POST | `/api/v1/recurring-transactions` | - | Create a recurring transaction schedule | ✅ Implemented |
 | PUT | `/api/v1/recurring-transactions/{id}` | - | Update a recurring transaction schedule | ✅ Implemented |

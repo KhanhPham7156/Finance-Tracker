@@ -28,4 +28,4 @@ Verified against `backend/src/main/resources/application.yaml`, `docker-compose.
 
 | Variable | Default | Description |
 |---|---|---|
-| `VITE_API_BASE_URL` | `/api/v1` | Base URL used by `apiClient` (`frontend/src/lib/api-client.ts`). Keep `/api/v1` in local dev to use Vite's `/api` proxy. |
+| `VITE_API_BASE_URL` | `/api/v1` | Base URL used by `apiClient` (`frontend/src/lib/api-client.ts`). Keep `/api/v1` in local dev to use Vite's `/api` proxy; set to `https://api.valenceapp.dev/api/v1` in production builds on Cloudflare Workers. |

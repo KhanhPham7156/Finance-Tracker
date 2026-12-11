@@ -10,8 +10,8 @@ This document maps the runtime components inside `backend/` and `frontend/` dire
 flowchart TB
     subgraph Frontend ["Frontend SPA (frontend/src)"]
         ROUTER["app/router.tsx<br/>(ProtectedRoute + AppLayout)"]
-        PAGES["features/*<br/>(auth, dashboard, accounts,<br/>transactions, budgets, categories, settings)"]
-        STORE["stores/authStore.ts<br/>(Zustand JWT + User State)"]
+        PAGES["features/*<br/>(auth, dashboard, accounts, transactions,<br/>budgets, categories, settings, admin)"]
+        STORE["stores/*<br/>(authStore, themeStore, toastStore)"]
         CLIENT["lib/api-client.ts<br/>(Axios + 401 Refresh Queue)"]
         MONEY["lib/money.ts<br/>(decimal.js + Intl.NumberFormat)"]
 
@@ -22,13 +22,13 @@ flowchart TB
     end
 
     subgraph Backend ["Backend API (backend/src/.../financetracker)"]
-        subgraph SecurityChain ["Security & Filter Chain"]
+        subgraph SecurityChain ["Security & Filter Chain (SecurityConfig CORS)"]
             JWTF["security/JwtAuthenticationFilter"]
             RLF["security/RateLimitingFilter<br/>(Bucket4j)"]
             AUTHENT["security/AuthEntryPointJwt"]
         end
 
-        CTRL["controller/*<br/>(Auth, Users, Accounts, Categories,<br/>Transactions, Budgets, Analytics, Admin)"]
+        CTRL["controller/*<br/>(Auth, Users, Accounts, Categories, Transactions,<br/>RecurringTransactions, Budgets, Analytics, Admin)"]
         SVC["service/impl/*<br/>(@Transactional Business Logic)"]
         EVT["event/TransactionChangedEvent<br/>& AccountBalanceEventListener"]
         REPO["repository/*<br/>(Spring Data JPA + Specifications)"]
@@ -56,16 +56,16 @@ Package root: `com.khanhpham.financetracker`
 
 | Package | Key Types | Responsibility |
 |---|---|---|
-| `config` | `SecurityConfig`, `OpenApiConfig`, `RateLimitConfig`, `DefaultCategoryDataLoader` | Spring Security filter chain, Swagger/OpenAPI bearer scheme, rate-limit properties, default category seeding on startup |
+| `config` | `SecurityConfig`, `OpenApiConfig`, `RateLimitConfig`, `DefaultCategoryDataLoader` | Spring Security filter chain & CORS (`https://valenceapp.dev`, `http://localhost:5173`), Swagger/OpenAPI bearer scheme, rate-limit properties, default category seeding on startup |
 | `security` | `JwtUtils`, `JwtAuthenticationFilter`, `RateLimitingFilter`, `AuthEntryPointJwt`, `UserDetailsImpl`, `UserDetailsServiceImpl` | JWT signing/validation, request authentication, per-route Bucket4j throttling, `401` entry point |
-| `controller` | `AuthController`, `UsersController`, `AccountsController`, `CategoriesController`, `TransactionsController`, `BudgetsController`, `AnalyticsController`, `AdminController`, `AdminCategoriesController` | Thin REST endpoints under `/api/v1/**`, `@Valid` DTO binding, `@PreAuthorize` admin guards |
-| `service` / `service.impl` | `AuthServiceImpl`, `UserServiceImpl`, `AccountsServiceImpl`, `CategoriesServiceImpl`, `TransactionsServiceImpl`, `BudgetsServiceImpl`, `AnalyticsServiceImpl`, `AdminServiceImpl`, `AdminCategoriesServiceImpl`, `RateLimiterServiceImpl` | Domain rules, ownership verification, transaction boundaries, analytics aggregations, rate-limit buckets |
+| `controller` | `AuthController`, `UsersController`, `AccountsController`, `CategoriesController`, `TransactionsController`, `RecurringTransactionsController`, `BudgetsController`, `AnalyticsController`, `AdminController`, `AdminCategoriesController` | Thin REST endpoints under `/api/v1/**`, `@Valid` DTO binding, `@PreAuthorize` admin guards |
+| `service` / `service.impl` | `AuthServiceImpl`, `UserServiceImpl`, `AccountsServiceImpl`, `CategoriesServiceImpl`, `TransactionsServiceImpl`, `RecurringTransactionsServiceImpl`, `BudgetsServiceImpl`, `AnalyticsServiceImpl`, `AdminServiceImpl`, `AdminCategoriesServiceImpl`, `RateLimiterServiceImpl` | Domain rules, ownership verification, transaction boundaries, analytics aggregations, rate-limit buckets |
 | `event` / `event.listener` | `TransactionChangedEvent`, `AccountBalanceEventListener` | Decoupled synchronous recalculation of account balances when transactions change |
-| `repository` | `UsersRepository`, `RefreshTokensRepository`, `AccountsRepository`, `CategoriesRepository`, `TransactionsRepository`, `TransactionSpecifications`, `BudgetsRepository`, `ReceiptsRepository` | JPA persistence, soft-delete (`deletedAt IS NULL`) queries, `Specification`-based dynamic filtering |
-| `model` / `model.enums` | `Users`, `Accounts`, `Categories`, `Transactions`, `Budgets`, `Receipts`, `RefreshTokens`; enums (`AccountType`, `AnalyticsPeriod`, `BudgetAlertLevel`, `BudgetPeriod`, `CategoryType`, `OCRStatus`, `UserRole`) | JPA entities and PostgreSQL schema mapping |
+| `repository` | `UsersRepository`, `RefreshTokensRepository`, `AccountsRepository`, `CategoriesRepository`, `TransactionsRepository`, `TransactionSpecifications`, `RecurringTransactionsRepository`, `BudgetsRepository`, `ReceiptsRepository` | JPA persistence, soft-delete (`deletedAt IS NULL`) queries, `Specification`-based dynamic filtering |
+| `model` / `model.enums` | `Users`, `Accounts`, `Categories`, `Transactions`, `RecurringTransactions`, `Budgets`, `Receipts`, `RefreshTokens`; enums (`AccountType`, `AnalyticsPeriod`, `BudgetAlertLevel`, `BudgetPeriod`, `CategoryType`, `OCRStatus`, `RecurringFrequency`, `UserRole`) | JPA entities and PostgreSQL schema mapping |
 | `dto.request` / `dto.response` | Request/response records & classes | API input/output contracts decoupled from JPA entities |
 | `exception` | `GlobalExceptionHandler`, `ApiException`, domain exceptions | Uniform JSON error responses without leaking stack traces |
-| `util` | `*Mapper`, `DefaultCategoriesSeedData` | Entity ↔ DTO mapping and default category seed definitions |
+| `util` | `*Mapper` (incl. `RecurringTransactionMapper`), `DefaultCategoriesSeedData` | Entity ↔ DTO mapping and default category seed definitions |
 
 ---
 
@@ -75,12 +75,11 @@ Source root: `frontend/src`
 
 | Path | Responsibility | Implementation Status |
 |---|---|---|
-| `app/App.tsx`, `app/providers.tsx`, `app/router.tsx` | Root shell, `QueryClientProvider` (TanStack Query), React Router routes | Implemented |
-| `components/layout/AppLayout.tsx`, `ProtectedRoute.tsx` | Authenticated sidebar/shell layout and route guard | Implemented |
-| `components/ui/PagePlaceholder.tsx` | Temporary placeholder view for unimplemented domain pages | Implemented |
-| `lib/api-client.ts` | Axios instance targeting `VITE_API_BASE_URL` (`/api/v1`), Bearer header injection, single-flight `401` refresh rotation | Implemented |
+| `app/App.tsx`, `app/providers.tsx`, `app/router.tsx` | Root shell, `QueryClientProvider` (TanStack Query), React Router routes (`ProtectedRoute`, `AdminRoute`) | Implemented |
+| `components/layout/*` | `AppLayout.tsx`, `ProtectedRoute.tsx`, `AdminRoute.tsx`, `ShortcutsHelpModal.tsx`, `navigation.ts` | Implemented |
+| `components/ui/*` | Shared accessible UI primitives (`Button`, `Card`, `Badge`, `Input`, `Select`, `Pagination`, `Modal`, `Toast`, `EmptyState`, `Skeleton`, `ValenceLogo`; legacy `PagePlaceholder.tsx` unused) | Implemented |
+| `lib/api-client.ts` | Axios instance targeting `VITE_API_BASE_URL` (`/api/v1` in dev; `https://api.valenceapp.dev/api/v1` in prod), Bearer header injection, single-flight `401` refresh rotation | Implemented |
 | `lib/money.ts`, `lib/cn.ts` | `decimal.js` parsing (`toDecimal`), `Intl.NumberFormat` (`formatMoney`), Tailwind class merging | Implemented |
-| `stores/authStore.ts` | Zustand store holding access token, refresh token, and user profile | Implemented |
-| `features/auth/api/authApi.ts` | Typed auth API helpers | Implemented |
-| `features/auth/pages/LoginPage.tsx`, `RegisterPage.tsx` | Auth page scaffolds (not yet wired to React Hook Form + Zod submit handlers) | In Progress (Scaffold) |
-| `features/{dashboard,accounts,transactions,budgets,categories,settings}/pages/*` | Domain pages currently rendering `PagePlaceholder` | In Progress (Placeholder) |
+| `stores/*` | Zustand stores: `authStore.ts` (JWT + user state), `themeStore.ts` (light/dark theme), `toastStore.ts` (toast & undo state) | Implemented |
+| `features/auth/*` | `authApi.ts`, `authSchemas.ts`, `LoginPage.tsx`, `RegisterPage.tsx` (React Hook Form + Zod) | Implemented |
+| `features/{dashboard,accounts,transactions,budgets,categories,settings,admin}/*` | Full domain pages, API hooks, modals, charts, CSV export, and `ROLE_ADMIN` console *(Note: Recurring Transactions UI is not yet built on the frontend; backend API only)* | Implemented |

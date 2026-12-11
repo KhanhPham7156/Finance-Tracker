@@ -33,7 +33,7 @@ Verified in `GlobalExceptionHandler.java`:
 | `400 Bad Request` | `MethodArgumentNotValidException`, `IllegalArgumentException`, `HttpMessageNotReadableException`, `MethodArgumentTypeMismatchException` | DTO validation failure, malformed JSON, invalid query/path parameter type, invalid domain argument |
 | `401 Unauthorized` | `BadCredentialsException`, `AuthenticationException` (+ `AuthEntryPointJwt`) | Wrong username/password, missing/invalid/expired JWT |
 | `403 Forbidden` | `DisabledException`, `UserDisabledException`, `TokenRefreshException`, `AccessDeniedException` | Disabled user account, expired/revoked/missing refresh token, insufficient role (`@PreAuthorize`) |
-| `404 Not Found` | `UsernameNotFoundException`, `ResourceNotFoundException` (and domain `*NotFoundException` subclasses) | Missing or soft-deleted user, account, category, transaction, or budget |
+| `404 Not Found` | `UsernameNotFoundException`, `ResourceNotFoundException` (and domain `*NotFoundException` subclasses) | Missing or soft-deleted user, account, category, transaction, recurring transaction, or budget |
 | `405 Method Not Allowed` | `HttpRequestMethodNotSupportedException` | Wrong HTTP verb on an endpoint |
 | `409 Conflict` | `UserAlreadyExistsException`, `AccountAlreadyExistsException`, `CategoryAlreadyExistsException`, `BudgetAlreadyExistsException` | Duplicate username/email, duplicate account/category name, overlapping active budget |
 | `429 Too Many Requests` | Handled by `RateLimitingFilter` | Bucket4j token bucket exhausted (includes `Retry-After` and `X-RateLimit-*` headers) |

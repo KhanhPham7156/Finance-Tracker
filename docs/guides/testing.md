@@ -4,7 +4,7 @@
 
 ## Backend Testing (`backend/src/test/`)
 
-The backend uses **JUnit 5**, **Mockito**, **Spring MockMvc** (`@WebMvcTest` with Spring Security test support), and **AssertJ**.
+The backend uses **JUnit 5**, **Mockito**, **Spring MockMvc** (`@WebMvcTest` with Spring Security test support), and **AssertJ** (507 active tests passing, 1 `@Disabled`, across 22 test files).
 
 ### Running Backend Tests
 

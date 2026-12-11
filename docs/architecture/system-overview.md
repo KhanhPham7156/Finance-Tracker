@@ -11,6 +11,8 @@ Valence is structured as a **monorepo** containing a **modular monolithic REST A
 
 ## System Context Diagram
 
+### Local Development
+
 ```mermaid
 flowchart LR
     USER["End User / Admin<br/>(Web Browser)"]
@@ -18,8 +20,24 @@ flowchart LR
     API["Spring Boot 4.1 API<br/>(backend/ · :8080 /api/v1)"]
     DB[("PostgreSQL 16<br/>(finance_tracker)")]
 
-    USER -->|"HTTPS / UI"| SPA
-    SPA -->|"HTTP/JSON + JWT Bearer<br/>(Vite proxy /api -> :8080 in dev)"| API
+    USER -->|"HTTP / UI"| SPA
+    SPA -->|"HTTP/JSON + JWT Bearer<br/>(Vite proxy /api -> :8080)"| API
+    API -->|"Spring Data JPA / JDBC"| DB
+```
+
+### Production Deployment
+
+```mermaid
+flowchart LR
+    USER["End User / Admin<br/>(Web Browser)"]
+    CF["Cloudflare Workers<br/>(https://valenceapp.dev · Static SPA)"]
+    NGINX["Nginx + Certbot SSL<br/>(https://api.valenceapp.dev)"]
+    API["Spring Boot 4.1 API<br/>(Oracle Cloud ARM · Docker :8080)"]
+    DB[("PostgreSQL 16<br/>(Docker :5432)")]
+
+    USER -->|"HTTPS"| CF
+    USER -->|"HTTPS /api/v1 + JWT Bearer<br/>(CORS: https://valenceapp.dev)"| NGINX
+    NGINX -->|"proxy_pass 127.0.0.1:8080"| API
     API -->|"Spring Data JPA / JDBC"| DB
 ```
 
@@ -29,10 +47,11 @@ flowchart LR
 
 ```text
 Finance-Tracker/
-├── backend/                  # Spring Boot 4.1 REST API (Java 21, Maven)
-├── frontend/                 # React 19 + TypeScript + Vite 6 SPA
+├── .github/workflows/        # GitHub Actions CI (ci.yml)
+├── backend/                  # Spring Boot 4.1 REST API (Java 21, Maven, Dockerfile)
+├── frontend/                 # React 19 + TypeScript + Vite 6 SPA (wrangler.jsonc)
 ├── docs/                     # Project documentation
-├── docker-compose.yml        # Local PostgreSQL 16 + Backend container stack
+├── docker-compose.yml        # PostgreSQL 16 + Backend container stack
 ├── AGENTS.md                 # Engineering rules & AI agent guidelines
 └── README.md                 # Project overview & quick start
 ```
@@ -45,7 +64,7 @@ Finance-Tracker/
 - **Controllers (`controller/`):** Handle HTTP routing under `/api/v1/**`, Bean Validation (`@Valid`), and `ResponseEntity` wrapping. Controllers never call repositories directly and never expose JPA entities.
 - **Services (`service/` & `service/impl/`):** Own business logic, authorization/ownership checks, and `@Transactional` boundaries. Mutating operations run inside transactions so partial writes roll back on failure.
 - **Repositories (`repository/`):** Spring Data JPA interfaces (`JpaRepository`, `JpaSpecificationExecutor`) for persistence and dynamic filtering (e.g., `TransactionSpecifications`).
-- **Mappers (`util/`):** Static mapper classes (`UserMapper`, `AccountMapper`, `CategoryMapper`, `TransactionMapper`, `BudgetMapper`) convert between JPA entities and request/response DTOs.
+- **Mappers (`util/`):** Static mapper classes (`UserMapper`, `AccountMapper`, `CategoryMapper`, `TransactionMapper`, `RecurringTransactionMapper`, `BudgetMapper`) convert between JPA entities and request/response DTOs.
 
 ### 2. Domain Events for Side-Effect Decoupling
 Creating, updating, or soft-deleting a transaction publishes a `TransactionChangedEvent(accountId)` via Spring's `ApplicationEventPublisher`. `AccountBalanceEventListener` listens synchronously (`@EventListener`) and invokes `AccountsService.updateAccountBalance(accountId)` to recalculate `accounts.current_balance` from `initial_balance` plus active transactions.

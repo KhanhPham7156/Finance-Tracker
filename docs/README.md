@@ -6,10 +6,10 @@ Welcome to the technical documentation for **Valence**, a full-stack monorepo ap
 
 ## Project Overview
 
-The project provides a REST API (`/api/v1`) for managing financial accounts, hierarchical income/expense categories, transactions with dynamic filtering, budgets with threshold alerts, and spending analytics, paired with a React SPA frontend scaffold.
+The project provides a REST API (`/api/v1`) for managing financial accounts, hierarchical income/expense categories, transactions with dynamic filtering, budgets with threshold alerts, and spending analytics, paired with a React 19 + TypeScript SPA frontend.
 
-- **Implemented:** Backend REST API (Auth, Sessions, Users, Accounts, Categories, Transactions, Budgets, Analytics, Admin), JWT access + refresh token rotation, Bucket4j rate limiting, event-driven account balance recalculation, full React 19 + TypeScript Web Frontend (Auth, Dashboard & Analytics, Transactions, Budgets, Accounts, Categories, Settings, Admin Console), and GitHub Actions CI.
-- **Planned:** Receipt upload & OCR processing (entity/enum exist in the data model; service/controller not yet implemented), forgot/reset password & email verification, recurring transactions, Redis caching, observability, and AI assistant features.
+- **Implemented:** Backend REST API (Auth, Sessions, Users, Accounts, Categories, Transactions, Recurring Transactions, Budgets, Analytics, Admin), JWT access + refresh token rotation, Bucket4j rate limiting, CORS policy (`SecurityConfig.java`), event-driven account balance recalculation, full React 19 + TypeScript Web Frontend (Auth, Dashboard & Analytics, Transactions, Budgets, Accounts, Categories, Settings, Admin Console), GitHub Actions CI (`.github/workflows/ci.yml`), and production deployment (Cloudflare Workers frontend at `https://valenceapp.dev` + Oracle Cloud ARM Docker Compose / Nginx + Certbot SSL backend at `https://api.valenceapp.dev`).
+- **Planned:** Receipt upload & OCR processing (entity/enum exist in the data model; service/controller not yet implemented), scheduled auto-execution & frontend UI for recurring transactions, forgot/reset password & email verification, Redis caching, observability, automated CD pipeline, and AI assistant features.
 
 ---
 
@@ -53,7 +53,7 @@ The project provides a REST API (`/api/v1`) for managing financial accounts, hie
 - [Coding Conventions](./guides/coding-conventions.md) — Backend/frontend rules, DTO boundaries, money handling, and soft-delete patterns.
 
 ### Deployment & Security
-- [Docker & Infrastructure](./deployment/docker-and-infrastructure.md) — Current Docker/Compose setup, networking, health checks, and production recommendations.
+- [Docker & Infrastructure](./deployment/docker-and-infrastructure.md) — Current Docker/Compose setup, Oracle Cloud ARM + Nginx/Certbot + Cloudflare Workers production deployment, health checks, and hardening recommendations.
 - [Security Overview](./security/security-overview.md) — Security controls matrix (Implemented / Partially Implemented / Not Implemented / Limitations).
 
 ### Roadmap

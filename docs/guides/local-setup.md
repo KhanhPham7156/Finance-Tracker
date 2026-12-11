@@ -10,7 +10,7 @@ All commands below are verified against `docker-compose.yml`, `backend/pom.xml`,
 - **Option B (Local Development):**
   - **Java 21** (`pom.xml` sets `<java.version>21</java.version>`)
   - **Maven** (or use the included `backend/mvnw` / `backend/mvnw.cmd` wrapper)
-  - **Node.js 20+** and **npm** (for `frontend/`)
+  - **Node.js 22+** and **npm** (for `frontend/`; required for `node --experimental-strip-types --test` and matches `.github/workflows/ci.yml`)
   - **PostgreSQL 16** (local install or via `docker compose up -d postgres`)
 
 ---

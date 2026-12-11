@@ -6,12 +6,11 @@
 
 ```text
 Finance-Tracker/
-├── backend/            # Spring Boot REST API (/api/v1)
-├── frontend/           # React + TypeScript + Vite SPA
-├── docs/               # Architecture
-
-> For the complete architectural overview, Mermaid diagrams, and package-level component breakdown, see [`docs/architecture/system-overview.md`](./architecture/system-overview.md) and [`docs/architecture/component-diagram.md`](./architecture/component-diagram.md)., API, database, roadmap docs
-└── docker-compose.yml  # Local stack orchestration (PostgreSQL + Backend)
+├── .github/workflows/  # GitHub Actions CI (ci.yml)
+├── backend/            # Spring Boot REST API (/api/v1) + Dockerfile
+├── frontend/           # React + TypeScript + Vite SPA + wrangler.jsonc
+├── docs/               # Architecture, API, database, deployment, roadmap docs
+└── docker-compose.yml  # Stack orchestration (PostgreSQL + Backend)
 ```
 
 ## High-Level System Flow
@@ -74,9 +73,9 @@ Feature-based Single Page Application (SPA) built with React 19, TypeScript, Vit
 frontend/src/
 ├── app/          # Root App, TanStack Query provider, React Router config
 ├── components/   # Shared layout (AppLayout, ProtectedRoute) & UI primitives
-├── features/     # Domain modules (auth, dashboard, transactions, accounts, budgets, categories, settings)
+├── features/     # Domain modules (auth, dashboard, transactions, accounts, budgets, categories, settings, admin)
 ├── lib/          # Axios API client (JWT + 401 refresh), decimal.js money utils, cn()
-├── stores/       # Lightweight client state (Zustand authStore)
+├── stores/       # Lightweight client state (Zustand authStore, themeStore, toastStore)
 └── types/        # Shared API error, pagination, and money types
 ```
 
@@ -91,3 +90,16 @@ frontend/src/
 ## Why Monorepo + Monolith (for now)
 
 Single team, early-stage product — keeping `backend/` and `frontend/` in one monorepo with a monolithic backend keeps local development, API/DTO synchronization, and deployment simple. Revisit splitting services or repositories only if team size, release cadence, or traffic justifies the overhead.
+
+---
+
+## Production Deployment
+
+```text
+Browser
+  ├─▶ https://valenceapp.dev      (Cloudflare Workers — React SPA static assets, frontend/wrangler.jsonc)
+  └─▶ https://api.valenceapp.dev  (Nginx reverse proxy + Certbot SSL → Spring Boot :8080 + PostgreSQL in Docker Compose on Oracle Cloud ARM)
+```
+
+- **Frontend:** Deployed as static assets on Cloudflare Workers (`frontend/wrangler.jsonc`, with `workers_dev: false`, `preview_urls: false`, and SPA fallback), with `VITE_API_BASE_URL` pointing to `https://api.valenceapp.dev/api/v1`.
+- **Backend & DB:** Running on an Oracle Cloud ARM (`arm64`) instance via `docker-compose.yml` (`postgres:16-alpine` + `eclipse-temurin:21-jre-alpine`, multi-arch native `arm64` build), fronted by Nginx with Let's Encrypt SSL (`certbot`) and CORS configured in `SecurityConfig.java` for `https://valenceapp.dev` and `http://localhost:5173`.
