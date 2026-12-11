@@ -67,7 +67,11 @@ flowchart LR
 - **Backend readiness:** Spring Boot Actuator (`/actuator/health`) is **not** currently included in `backend/pom.xml`. Verify backend startup via `docker compose logs -f app` or `/swagger-ui.html`.
 - **Frontend deployment:** Deployed as static assets on Cloudflare Workers (`frontend/wrangler.jsonc` with `workers_dev: false`, `preview_urls: false`, and SPA `not_found_handling` → `https://valenceapp.dev`), built with `VITE_API_BASE_URL=https://api.valenceapp.dev/api/v1`. There is no `frontend/Dockerfile` in `docker-compose.yml`.
 - **Backend & Reverse Proxy (Production):** Running on an Oracle Cloud ARM (`arm64`) instance via `docker compose up -d --build`, fronted by Nginx reverse proxy (`127.0.0.1:8080`) + Let's Encrypt SSL (`certbot`) at `https://api.valenceapp.dev`. Note on Oracle Ubuntu instances: ingress ports (`80`, `443`) must be opened in both the VCN Security List and OS `iptables` (inserted *above* the default `REJECT` rule).
-- **CI/CD:** GitHub Actions CI is configured in `.github/workflows/ci.yml` (`mvn -B test` on Java 21; `npm run lint`, `npm test`, `npm run build` on Node 22). Automated CD to the Oracle instance is not yet configured (manual `git pull && docker compose up -d --build`).
+- **CI/CD:**
+  - **Frontend:** Auto-deployed via Cloudflare Workers Git Integration (`frontend/wrangler.jsonc`).
+  - **Backend & CI:** Configured in [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml):
+    - CI runs on every `push` / `pull_request` to `main` (and `workflow_dispatch`): `mvn -B test` (Java 21) and `npm run lint`, `npm test`, `npm run build` (Node 22).
+    - Backend CD (`deploy-backend`) runs after `backend` tests pass when `backend/` or `docker-compose.yml` changes on `main` (or when triggered manually via `workflow_dispatch`). It connects over SSH to the Oracle Cloud ARM instance (`ORACLE_HOST`, `ORACLE_USER`, `ORACLE_SSH_KEY`, optional `ORACLE_PORT` / `ORACLE_APP_DIR`), pulls `main`, runs `docker compose up -d --build --remove-orphans`, prunes dangling images, and verifies readiness on `http://127.0.0.1:8080/v3/api-docs`.
 
 ---
 
@@ -79,4 +83,3 @@ Before deploying this application to a production environment, address the follo
 2. **Secrets & Port Hardening:** Never use the `docker-compose.yml` fallback `JWT_SECRET` or `postgres/postgres` credentials in production; override them in the server's `.env` file. When running behind Nginx, avoid exposing port `5432` (PostgreSQL) or direct `:8080` publicly (bind to `127.0.0.1` or block in Security Lists/`iptables`).
 3. **Observability & Health Probes:** Add `spring-boot-starter-actuator` (`/actuator/health`) and metrics (`/actuator/prometheus`) for container health checks and monitoring.
 4. **Distributed Rate Limiting & Caching:** Move Bucket4j state out of JVM `ConcurrentHashMap` into Redis if running multiple backend instances, and ensure trusted proxy headers are configured for `X-Forwarded-For`.
-5. **Automated CD:** Extend `.github/workflows/ci.yml` with a CD job to automatically deploy `main` updates to the Oracle Cloud ARM instance.

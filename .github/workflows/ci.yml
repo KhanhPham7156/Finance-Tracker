@@ -1,12 +1,53 @@
-name: CI
+name: CI / CD
 
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 jobs:
+  changes:
+    name: Detect Changes
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    outputs:
+      backend: ${{ steps.filter.outputs.backend }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check backend paths
+        id: filter
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BEFORE_SHA: ${{ github.event.before }}
+          AFTER_SHA: ${{ github.sha }}
+        run: |
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            echo "backend=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [ -z "$BEFORE_SHA" ] || [ "$BEFORE_SHA" = "0000000000000000000000000000000000000000" ]; then
+            echo "backend=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if ! git cat-file -e "${BEFORE_SHA}^{commit}" 2>/dev/null; then
+            echo "backend=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if git diff --name-only "$BEFORE_SHA" "$AFTER_SHA" -- 'backend/' 'docker-compose.yml' | grep -q .; then
+            echo "backend=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "backend=false" >> "$GITHUB_OUTPUT"
+          fi
+
   backend:
     name: Backend (Maven Test)
     runs-on: ubuntu-latest
@@ -55,3 +96,107 @@ jobs:
 
       - name: Build
         run: npm run build
+
+  deploy-backend:
+    name: Deploy Backend (Oracle ARM)
+    needs: [changes, backend]
+    if: >-
+      always() &&
+      !cancelled() &&
+      needs.backend.result == 'success' &&
+      (
+        github.event_name == 'workflow_dispatch' ||
+        (
+          github.event_name == 'push' &&
+          github.ref == 'refs/heads/main' &&
+          needs.changes.outputs.backend == 'true'
+        )
+      )
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://api.valenceapp.dev/swagger-ui.html
+    concurrency:
+      group: deploy-backend-production
+      cancel-in-progress: false
+    steps:
+      - name: Validate required SSH secrets
+        env:
+          ORACLE_HOST: ${{ secrets.ORACLE_HOST }}
+          ORACLE_USER: ${{ secrets.ORACLE_USER }}
+          ORACLE_SSH_KEY: ${{ secrets.ORACLE_SSH_KEY }}
+        run: |
+          missing=0
+          for var in ORACLE_HOST ORACLE_USER ORACLE_SSH_KEY; do
+            if [ -z "${!var}" ]; then
+              echo "ERROR: Missing required GitHub Secret '$var'." >&2
+              missing=1
+            fi
+          done
+          exit $missing
+
+      - name: Deploy via SSH to Oracle Cloud ARM
+        env:
+          ORACLE_HOST: ${{ secrets.ORACLE_HOST }}
+          ORACLE_PORT: ${{ vars.ORACLE_PORT || secrets.ORACLE_PORT || '22' }}
+          ORACLE_USER: ${{ secrets.ORACLE_USER }}
+          ORACLE_SSH_KEY: ${{ secrets.ORACLE_SSH_KEY }}
+          ORACLE_APP_DIR: ${{ vars.ORACLE_APP_DIR || secrets.ORACLE_APP_DIR || '' }}
+        run: |
+          set -euo pipefail
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$ORACLE_SSH_KEY" | tr -d '\r' > ~/.ssh/oracle_deploy_key
+          chmod 600 ~/.ssh/oracle_deploy_key
+          trap 'rm -f ~/.ssh/oracle_deploy_key' EXIT
+
+          ssh -i ~/.ssh/oracle_deploy_key \
+            -p "$ORACLE_PORT" \
+            -o BatchMode=yes \
+            -o ConnectTimeout=15 \
+            -o ServerAliveInterval=15 \
+            -o ServerAliveCountMax=12 \
+            -o StrictHostKeyChecking=accept-new \
+            "${ORACLE_USER}@${ORACLE_HOST}" \
+            "APP_DIR=$(printf '%q' "$ORACLE_APP_DIR") bash -s" <<'EOF'
+          set -euo pipefail
+
+          if [ -n "${APP_DIR:-}" ]; then
+            APP_DIR="${APP_DIR/#\~/$HOME}"
+          else
+            for candidate in "$HOME/Valence" "$HOME/Finance-Tracker"; do
+              if [ -d "$candidate/.git" ]; then
+                APP_DIR="$candidate"
+                break
+              fi
+            done
+          fi
+
+          if [ -z "${APP_DIR:-}" ] || [ ! -d "$APP_DIR/.git" ]; then
+            echo "ERROR: Git repository not found on server (checked '$HOME/Valence', '$HOME/Finance-Tracker'). Set ORACLE_APP_DIR." >&2
+            exit 1
+          fi
+
+          echo "Deploying from $APP_DIR..."
+          cd "$APP_DIR"
+          git fetch origin main
+          git checkout main
+          git pull --ff-only origin main
+
+          docker compose up -d --build --remove-orphans
+          docker image prune -f
+
+          echo "Waiting for backend readiness on 127.0.0.1:8080..."
+          for i in $(seq 1 45); do
+            if curl -fsS --max-time 2 http://127.0.0.1:8080/v3/api-docs >/dev/null 2>&1; then
+              echo "Backend is ready (check $i/45)."
+              docker compose ps
+              exit 0
+            fi
+            sleep 2
+          done
+
+          echo "ERROR: Backend did not respond within 90s." >&2
+          docker compose ps
+          docker compose logs --tail=80 app
+          exit 1
+          EOF
