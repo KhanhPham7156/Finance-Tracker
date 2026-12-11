@@ -1,5 +1,6 @@
 package com.khanhpham.financetracker.service.impl;
 
+import com.khanhpham.financetracker.config.CacheConfig;
 import com.khanhpham.financetracker.dto.response.AccountResponse;
 import com.khanhpham.financetracker.dto.response.UserResponse;
 import com.khanhpham.financetracker.exception.AccountNotFoundException;
@@ -12,6 +13,7 @@ import com.khanhpham.financetracker.service.AdminService;
 import com.khanhpham.financetracker.util.AccountMapper;
 import com.khanhpham.financetracker.util.UserMapper;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,6 +43,7 @@ public class AdminServiceImpl implements AdminService {
 
     @Override
     @Transactional
+    @CacheEvict(cacheNames = CacheConfig.USER_DETAILS_CACHE, allEntries = true)
     public void disableUser(long id) {
         Users user = usersRepository.findByIdAndDeletedAtIsNull(id)
                 .orElseThrow(() -> new UsernameNotFoundException("User not found with id: " + id));
@@ -51,6 +54,7 @@ public class AdminServiceImpl implements AdminService {
 
     @Override
     @Transactional
+    @CacheEvict(cacheNames = CacheConfig.USER_DETAILS_CACHE, allEntries = true)
     public void enableUser(long id) {
         Users user = usersRepository.findByIdAndDeletedAtIsNull(id)
                 .orElseThrow(() -> new UsernameNotFoundException("User not found with id: " + id));
@@ -60,6 +64,7 @@ public class AdminServiceImpl implements AdminService {
 
     @Override
     @Transactional
+    @CacheEvict(cacheNames = CacheConfig.USER_DETAILS_CACHE, allEntries = true)
     public void deleteUser(long id) {
         Users user = usersRepository.findByIdAndDeletedAtIsNull(id)
                 .orElseThrow(() -> new UsernameNotFoundException("User not found with id: " + id));
@@ -72,6 +77,7 @@ public class AdminServiceImpl implements AdminService {
 
     @Override
     @Transactional
+    @CacheEvict(cacheNames = CacheConfig.USER_DETAILS_CACHE, allEntries = true)
     public void restoreUser(long id) {
         Users user = usersRepository.findById(id)
                 .orElseThrow(() -> new UsernameNotFoundException("User not found with id: " + id));

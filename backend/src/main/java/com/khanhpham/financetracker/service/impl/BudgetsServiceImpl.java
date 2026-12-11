@@ -20,6 +20,7 @@ import com.khanhpham.financetracker.repository.BudgetsRepository;
 import com.khanhpham.financetracker.repository.CategoriesRepository;
 import com.khanhpham.financetracker.repository.TransactionsRepository;
 import com.khanhpham.financetracker.repository.UsersRepository;
+import com.khanhpham.financetracker.security.SecurityUserContext;
 import com.khanhpham.financetracker.service.BudgetsService;
 import com.khanhpham.financetracker.util.BudgetMapper;
 import lombok.RequiredArgsConstructor;
@@ -61,8 +62,7 @@ public class BudgetsServiceImpl implements BudgetsService {
     }
 
     List<BudgetAlertResponse> getBudgetAlerts(String username, LocalDate referenceDate) {
-        Users user = usersRepository.findByUsernameAndDeletedAtIsNull(username)
-                .orElseThrow(() -> new UsernameNotFoundException("User not found with username: " + username));
+        Users user = SecurityUserContext.resolveActiveUser(username, usersRepository);
 
         List<Budgets> activeBudgets = budgetsRepository.findActiveBudgetsForDate(user.getId(), referenceDate);
 
@@ -130,8 +130,7 @@ public class BudgetsServiceImpl implements BudgetsService {
     @Override
     @Transactional
     public void deleteBudget(String username, Long budgetId) {
-        Users user = usersRepository.findByUsernameAndDeletedAtIsNull(username)
-                .orElseThrow(() -> new UsernameNotFoundException("User not found with username: " + username));
+        Users user = SecurityUserContext.resolveActiveUser(username, usersRepository);
 
         Budgets budget = budgetsRepository.findByIdAndUserIdAndDeletedAtIsNull(budgetId, user.getId())
                 .orElseThrow(() -> new BudgetNotFoundException("Budget not found with id: " + budgetId));
@@ -143,8 +142,7 @@ public class BudgetsServiceImpl implements BudgetsService {
     }
 
     BudgetResponse updateBudget(String username, Long budgetId, UpdateBudgetRequest request, LocalDate referenceDate) {
-        Users user = usersRepository.findByUsernameAndDeletedAtIsNull(username)
-                .orElseThrow(() -> new UsernameNotFoundException("User not found with username: " + username));
+        Users user = SecurityUserContext.resolveActiveUser(username, usersRepository);
 
         Budgets budget = budgetsRepository.findByIdAndUserIdAndDeletedAtIsNull(budgetId, user.getId())
                 .orElseThrow(() -> new BudgetNotFoundException("Budget not found with id: " + budgetId));
@@ -187,8 +185,7 @@ public class BudgetsServiceImpl implements BudgetsService {
     }
 
     BudgetProgressResponse getBudgetProgress(String username, Long budgetId, LocalDate referenceDate) {
-        Users user = usersRepository.findByUsernameAndDeletedAtIsNull(username)
-                .orElseThrow(() -> new UsernameNotFoundException("User not found with username: " + username));
+        Users user = SecurityUserContext.resolveActiveUser(username, usersRepository);
 
         Budgets budget = budgetsRepository.findByIdAndUserIdAndDeletedAtIsNull(budgetId, user.getId())
                 .orElseThrow(() -> new BudgetNotFoundException("Budget not found with id: " + budgetId));
@@ -206,8 +203,7 @@ public class BudgetsServiceImpl implements BudgetsService {
     }
 
     BudgetResponse createBudget(String username, CreateBudgetRequest request, LocalDate referenceDate) {
-        Users user = usersRepository.findByUsernameAndDeletedAtIsNull(username)
-                .orElseThrow(() -> new UsernameNotFoundException("User not found with username: " + username));
+        Users user = SecurityUserContext.resolveActiveUser(username, usersRepository);
 
         Categories category = resolveExpenseCategory(request.getCategoryId(), user.getId());
 
@@ -232,8 +228,10 @@ public class BudgetsServiceImpl implements BudgetsService {
 
         String currencyCode = resolveCurrencyCode(request.getCurrencyCode(), user.getDefaultCurrency());
 
+        Users userRef = SecurityUserContext.resolveUserReference(username, user, usersRepository);
+
         Budgets budget = Budgets.builder()
-                .user(user)
+                .user(userRef)
                 .category(category)
                 .name(request.getName().trim())
                 .limitAmount(request.getLimitAmount())
@@ -299,8 +297,7 @@ public class BudgetsServiceImpl implements BudgetsService {
     }
 
     List<BudgetResponse> getActiveBudgets(String username, LocalDate referenceDate) {
-        Users user = usersRepository.findByUsernameAndDeletedAtIsNull(username)
-                .orElseThrow(() -> new UsernameNotFoundException("User not found with username: " + username));
+        Users user = SecurityUserContext.resolveActiveUser(username, usersRepository);
 
         List<Budgets> activeBudgets = budgetsRepository.findActiveBudgetsForDate(user.getId(), referenceDate);
 

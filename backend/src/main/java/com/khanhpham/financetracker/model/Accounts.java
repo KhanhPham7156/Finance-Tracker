@@ -14,7 +14,12 @@ import java.time.LocalDateTime;
 import java.math.BigDecimal;
 
 @Entity
-@Table(name = "accounts")
+@Table(
+        name = "accounts",
+        indexes = {
+                @Index(name = "idx_accounts_user_deleted", columnList = "user_id, deleted_at")
+        }
+)
 @Data
 @NoArgsConstructor
 @AllArgsConstructor

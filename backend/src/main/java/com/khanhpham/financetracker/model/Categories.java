@@ -13,7 +13,13 @@ import com.khanhpham.financetracker.model.enums.CategoryType;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "categories")
+@Table(
+        name = "categories",
+        indexes = {
+                @Index(name = "idx_categories_user_deleted", columnList = "user_id, deleted_at"),
+                @Index(name = "idx_categories_default_deleted", columnList = "is_default, deleted_at")
+        }
+)
 @Data
 @NoArgsConstructor
 @AllArgsConstructor

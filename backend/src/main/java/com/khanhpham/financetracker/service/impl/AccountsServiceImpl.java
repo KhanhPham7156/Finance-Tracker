@@ -10,6 +10,7 @@ import com.khanhpham.financetracker.model.Accounts;
 import com.khanhpham.financetracker.model.Users;
 import com.khanhpham.financetracker.repository.AccountsRepository;
 import com.khanhpham.financetracker.repository.UsersRepository;
+import com.khanhpham.financetracker.security.SecurityUserContext;
 import com.khanhpham.financetracker.service.AccountsService;
 import com.khanhpham.financetracker.util.AccountMapper;
 import lombok.RequiredArgsConstructor;
@@ -35,8 +36,7 @@ public class AccountsServiceImpl implements AccountsService {
     @Override
     @Transactional
     public AccountResponse createAccount(String username, CreateAccountRequest request) {
-        Users user = usersRepository.findByUsernameAndDeletedAtIsNull(username)
-                .orElseThrow(() -> new UsernameNotFoundException("User not found with username: " + username));
+        Users user = SecurityUserContext.resolveActiveUser(username, usersRepository);
 
         String accountName = request.getName().trim();
         if (accountsRepository.existsByUserIdAndNameIgnoreCaseAndDeletedAtIsNull(user.getId(), accountName)) {
@@ -47,8 +47,10 @@ public class AccountsServiceImpl implements AccountsService {
                 ? request.getCurrencyCode().trim().toUpperCase()
                 : "VND";
 
+        Users userRef = SecurityUserContext.resolveUserReference(username, user, usersRepository);
+
         Accounts account = Accounts.builder()
-                .user(user)
+                .user(userRef)
                 .name(accountName)
                 .type(request.getType())
                 .currencyCode(currencyCode)
@@ -66,8 +68,7 @@ public class AccountsServiceImpl implements AccountsService {
 
     @Override
     public List<AccountResponse> getAllAccounts(String username) {
-        Users user = usersRepository.findByUsernameAndDeletedAtIsNull(username)
-                .orElseThrow(() -> new UsernameNotFoundException("User not found with username: " + username));
+        Users user = SecurityUserContext.resolveActiveUser(username, usersRepository);
 
         List<Accounts> accounts = accountsRepository.findByUserIdAndDeletedAtIsNull(user.getId());
         return accounts.stream()
@@ -77,8 +78,7 @@ public class AccountsServiceImpl implements AccountsService {
 
     @Override 
     public AccountResponse getAccountById(String username, Long id){
-        Users user = usersRepository.findByUsernameAndDeletedAtIsNull(username)
-                .orElseThrow(() -> new UsernameNotFoundException("User not found with username: " + username));
+        Users user = SecurityUserContext.resolveActiveUser(username, usersRepository);
 
         Accounts account = accountsRepository.findByIdAndUserIdAndDeletedAtIsNull(id, user.getId())
                 .orElseThrow(() -> new AccountNotFoundException("Account not found with id: " + id));
@@ -89,8 +89,7 @@ public class AccountsServiceImpl implements AccountsService {
     @Override
     @Transactional
     public AccountResponse updateAccount(String username, Long id, UpdateAccountRequest request) {
-        Users user = usersRepository.findByUsernameAndDeletedAtIsNull(username)
-                .orElseThrow(() -> new UsernameNotFoundException("User not found with username: " + username));
+        Users user = SecurityUserContext.resolveActiveUser(username, usersRepository);
 
         Accounts account = accountsRepository.findByIdAndUserIdAndDeletedAtIsNull(id, user.getId())
                 .orElseThrow(() -> new AccountNotFoundException("Account not found with id: " + id));
@@ -132,8 +131,7 @@ public class AccountsServiceImpl implements AccountsService {
     @Override
     @Transactional
     public void deleteAccount(String username, Long id) {
-        Users user = usersRepository.findByUsernameAndDeletedAtIsNull(username)
-                .orElseThrow(() -> new UsernameNotFoundException("User not found with username: " + username));
+        Users user = SecurityUserContext.resolveActiveUser(username, usersRepository);
 
         Accounts account = accountsRepository.findByIdAndUserIdAndDeletedAtIsNull(id, user.getId())
                 .orElseThrow(() -> new AccountNotFoundException("Account not found with id: " + id));

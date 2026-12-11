@@ -18,6 +18,7 @@ import com.khanhpham.financetracker.model.enums.CategoryType;
 import com.khanhpham.financetracker.repository.AccountsRepository;
 import com.khanhpham.financetracker.repository.TransactionsRepository;
 import com.khanhpham.financetracker.repository.UsersRepository;
+import com.khanhpham.financetracker.security.SecurityUserContext;
 import com.khanhpham.financetracker.service.AnalyticsService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -68,8 +69,7 @@ public class AnalyticsServiceImpl implements AnalyticsService {
             LocalDate referenceDate) {
         ResolvedRange range = resolveDateRange(period, startDate, endDate, referenceDate);
 
-        Users user = usersRepository.findByUsernameAndDeletedAtIsNull(username)
-                .orElseThrow(() -> new UsernameNotFoundException("User not found with username: " + username));
+        Users user = resolveActiveUser(username);
 
         BigDecimal totalIncome = normalizeAmount(transactionsRepository.sumAmountByUserAndOptionalCategoryAndDateBetween(
                 user.getId(), null, CategoryType.INCOME, range.startDate(), range.endDate()));
@@ -114,8 +114,7 @@ public class AnalyticsServiceImpl implements AnalyticsService {
         ResolvedRange range = resolveDateRange(AnalyticsPeriod.MONTHLY, startDate, endDate, referenceDate);
         CategoryType effectiveType = type != null ? type : CategoryType.EXPENSE;
 
-        Users user = usersRepository.findByUsernameAndDeletedAtIsNull(username)
-                .orElseThrow(() -> new UsernameNotFoundException("User not found with username: " + username));
+        Users user = resolveActiveUser(username);
 
         List<TransactionsRepository.CategoryBreakdownProjection> projections =
                 transactionsRepository.findCategoryBreakdownByUserAndTypeAndDateBetween(
@@ -166,8 +165,7 @@ public class AnalyticsServiceImpl implements AnalyticsService {
         ResolvedRange range = resolveDateRange(AnalyticsPeriod.MONTHLY, startDate, endDate, referenceDate);
         AnalyticsPeriod effectiveInterval = interval != null ? interval : AnalyticsPeriod.DAILY;
 
-        Users user = usersRepository.findByUsernameAndDeletedAtIsNull(username)
-                .orElseThrow(() -> new UsernameNotFoundException("User not found with username: " + username));
+        Users user = resolveActiveUser(username);
 
         AccountScope scope = resolveAccountScope(user, accountId);
 
@@ -230,8 +228,7 @@ public class AnalyticsServiceImpl implements AnalyticsService {
         }
         ResolvedRange range = resolveDateRange(AnalyticsPeriod.MONTHLY, startDate, endDate, referenceDate);
 
-        Users user = usersRepository.findByUsernameAndDeletedAtIsNull(username)
-                .orElseThrow(() -> new UsernameNotFoundException("User not found with username: " + username));
+        Users user = resolveActiveUser(username);
 
         List<TransactionsRepository.CategoryBreakdownProjection> projections =
                 transactionsRepository.findCategoryBreakdownByUserAndTypeAndDateBetween(
@@ -318,8 +315,7 @@ public class AnalyticsServiceImpl implements AnalyticsService {
             previousEnd = previousStart.withDayOfYear(previousStart.lengthOfYear());
         }
 
-        Users user = usersRepository.findByUsernameAndDeletedAtIsNull(username)
-                .orElseThrow(() -> new UsernameNotFoundException("User not found with username: " + username));
+        Users user = resolveActiveUser(username);
 
         PeriodMetricsSummary currentPeriod = buildPeriodMetricsSummary(user.getId(), currentStart, currentEnd);
         PeriodMetricsSummary previousPeriod = buildPeriodMetricsSummary(user.getId(), previousStart, previousEnd);
@@ -534,6 +530,10 @@ public class AnalyticsServiceImpl implements AnalyticsService {
             }
         }
         return DEFAULT_CURRENCY;
+    }
+
+    private Users resolveActiveUser(String username) {
+        return SecurityUserContext.resolveActiveUser(username, usersRepository);
     }
 
     private record ResolvedRange(

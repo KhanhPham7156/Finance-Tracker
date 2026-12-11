@@ -26,6 +26,9 @@ import java.time.LocalDateTime;
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
+    private static final ObjectMapper ERROR_MAPPER = new ObjectMapper()
+            .registerModule(new JavaTimeModule());
+
     private final JwtUtils jwtUtils;
     private final UserDetailsServiceImpl userDetailsService;
 
@@ -58,9 +61,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                             .path(request.getRequestURI())
                             .build();
 
-                    ObjectMapper mapper = new ObjectMapper();
-                    mapper.registerModule(new JavaTimeModule());
-                    mapper.writeValue(response.getOutputStream(), apiException);
+                    ERROR_MAPPER.writeValue(response.getOutputStream(), apiException);
                     return;
                 }
 

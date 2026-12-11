@@ -1,5 +1,6 @@
 package com.khanhpham.financetracker.service.impl;
 
+import com.khanhpham.financetracker.config.CacheConfig;
 import com.khanhpham.financetracker.dto.request.ChangePasswordRequest;
 import com.khanhpham.financetracker.dto.request.UserUpdateRequest;
 import com.khanhpham.financetracker.dto.response.UserResponse;
@@ -8,6 +9,7 @@ import com.khanhpham.financetracker.repository.UsersRepository;
 import com.khanhpham.financetracker.service.UserService;
 import com.khanhpham.financetracker.util.UserMapper;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -36,6 +38,7 @@ public class UserServiceImpl implements UserService {
 
     @Override
     @Transactional
+    @CacheEvict(cacheNames = CacheConfig.USER_DETAILS_CACHE, allEntries = true)
     public UserResponse updateCurrentUser(String username, UserUpdateRequest userUpdateRequest) {
         Users user = usersRepository.findByUsernameAndDeletedAtIsNull(username)
                 .orElseThrow(() -> new UsernameNotFoundException("User not found with username: " + username));
@@ -63,6 +66,7 @@ public class UserServiceImpl implements UserService {
 
     @Override
     @Transactional
+    @CacheEvict(cacheNames = CacheConfig.USER_DETAILS_CACHE, allEntries = true)
     public UserResponse changePassword(String username, ChangePasswordRequest changePasswordRequest) {
         Users user = usersRepository.findByUsernameAndDeletedAtIsNull(username)
                 .orElseThrow(() -> new UsernameNotFoundException("User not found with username: " + username));

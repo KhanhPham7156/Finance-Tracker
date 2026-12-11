@@ -9,6 +9,7 @@ import com.khanhpham.financetracker.model.Users;
 import com.khanhpham.financetracker.model.enums.CategoryType;
 import com.khanhpham.financetracker.repository.CategoriesRepository;
 import com.khanhpham.financetracker.repository.UsersRepository;
+import com.khanhpham.financetracker.security.SecurityUserContext;
 import com.khanhpham.financetracker.service.CategoriesService;
 import com.khanhpham.financetracker.util.CategoryMapper;
 import lombok.RequiredArgsConstructor;
@@ -31,8 +32,7 @@ public class CategoriesServiceImpl implements CategoriesService {
     @Override
     @Transactional
     public CategoryResponse createCategory(String username, CreateCategoryRequest request) {
-        Users user = usersRepository.findByUsernameAndDeletedAtIsNull(username)
-                .orElseThrow(() -> new UsernameNotFoundException("User not found with username: " + username));
+        Users user = SecurityUserContext.resolveActiveUser(username, usersRepository);
 
         String categoryName = request.getName().trim();
         Categories parentCategory = null;
@@ -67,8 +67,10 @@ public class CategoriesServiceImpl implements CategoriesService {
             throw new CategoryAlreadyExistsException("Category with name '" + categoryName + "' already exists");
         }
 
+        Users userRef = SecurityUserContext.resolveUserReference(username, user, usersRepository);
+
         Categories category = Categories.builder()
-                .user(user)
+                .user(userRef)
                 .parentCategory(parentCategory)
                 .name(categoryName)
                 .type(request.getType())
@@ -84,8 +86,7 @@ public class CategoriesServiceImpl implements CategoriesService {
     @Override
     @Transactional
     public CategoryResponse updateCategory(String username, Long id, UpdateCategoryRequest request) {
-        Users user = usersRepository.findByUsernameAndDeletedAtIsNull(username)
-                .orElseThrow(() -> new UsernameNotFoundException("User not found with username: " + username));
+        Users user = SecurityUserContext.resolveActiveUser(username, usersRepository);
 
         Categories category = categoriesRepository.findByIdAndUserIdAndDeletedAtIsNull(id, user.getId())
                 .orElseThrow(() -> new CategoryNotFoundException("Category not found with id: " + id));
@@ -196,8 +197,7 @@ public class CategoriesServiceImpl implements CategoriesService {
 
     @Override
     public List<CategoryResponse> getCategories(String username, CategoryType type, Boolean tree) {
-        Users user = usersRepository.findByUsernameAndDeletedAtIsNull(username)
-                .orElseThrow(() -> new UsernameNotFoundException("User not found with username: " + username));
+        Users user = SecurityUserContext.resolveActiveUser(username, usersRepository);
 
         List<Categories> categoriesList = (type != null)
                 ? categoriesRepository.findAllAccessibleCategoriesWithType(user.getId(), type)
@@ -238,8 +238,7 @@ public class CategoriesServiceImpl implements CategoriesService {
     @Override
     @Transactional
     public void deleteCategory(String username, Long id) {
-        Users user = usersRepository.findByUsernameAndDeletedAtIsNull(username)
-                .orElseThrow(() -> new UsernameNotFoundException("User not found with username: " + username));
+        Users user = SecurityUserContext.resolveActiveUser(username, usersRepository);
 
         Categories category = categoriesRepository.findByIdAndUserIdAndDeletedAtIsNull(id, user.getId())
                 .orElseThrow(() -> new CategoryNotFoundException("Category not found with id: " + id));

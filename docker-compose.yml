@@ -3,6 +3,21 @@ services:
     image: postgres:16-alpine
     container_name: finance-tracker-db
     restart: unless-stopped
+    shm_size: 512m
+    command:
+      - postgres
+      - -c
+      - shared_buffers=${PG_SHARED_BUFFERS:-1GB}
+      - -c
+      - effective_cache_size=${PG_EFFECTIVE_CACHE_SIZE:-4GB}
+      - -c
+      - work_mem=16MB
+      - -c
+      - maintenance_work_mem=256MB
+      - -c
+      - random_page_cost=1.1
+      - -c
+      - max_connections=50
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-finance_tracker}
       POSTGRES_USER: ${DB_USERNAME:-postgres}
@@ -34,6 +49,7 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:-postgres}
       JWT_SECRET: ${JWT_SECRET:-change-this-to-a-secure-256-bit-secret-key-in-production}
       JWT_EXPIRATION: ${JWT_EXPIRATION:-900000}
+      JAVA_TOOL_OPTIONS: ${JAVA_TOOL_OPTIONS:--Xms512m -Xmx1536m -XX:+ExitOnOutOfMemoryError}
 
 volumes:
   postgres_data:

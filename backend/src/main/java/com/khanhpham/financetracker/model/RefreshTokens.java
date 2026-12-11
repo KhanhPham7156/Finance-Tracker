@@ -10,7 +10,12 @@ import org.hibernate.annotations.UpdateTimestamp;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "refresh_tokens")
+@Table(
+        name = "refresh_tokens",
+        indexes = {
+                @Index(name = "idx_refresh_tokens_user_revoked", columnList = "user_id, is_revoked")
+        }
+)
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
