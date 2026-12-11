@@ -13,6 +13,7 @@ import {
   Sun,
   User,
 } from 'lucide-react';
+import { preloadDashboard } from '@/app/routeLoaders';
 import { Button, Card, Input, ValenceLogo } from '@/components/ui';
 import { authApi } from '@/features/auth/api/authApi';
 import {
@@ -77,6 +78,7 @@ export function RegisterPage() {
         });
         setTokens(loginResponse.accessToken, loginResponse.refreshToken);
         setUser(loginResponse.user);
+        preloadDashboard();
         showToast({
           message: 'Account created. Welcome to Valence!',
           variant: 'success',

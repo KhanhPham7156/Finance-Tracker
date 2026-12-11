@@ -4,17 +4,10 @@ import { AdminRoute } from '@/components/layout/AdminRoute';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { ProtectedRoute } from '@/components/layout/ProtectedRoute';
 import { SkeletonCard } from '@/components/ui/Skeleton';
+import { routeLoaders } from './routeLoaders';
 
-const AccountsPage = lazy(() =>
-  import('@/features/accounts/pages/AccountsPage').then((m) => ({
-    default: m.AccountsPage,
-  })),
-);
-const AdminPage = lazy(() =>
-  import('@/features/admin/pages/AdminPage').then((m) => ({
-    default: m.AdminPage,
-  })),
-);
+const AccountsPage = lazy(routeLoaders['/accounts']);
+const AdminPage = lazy(routeLoaders['/admin']);
 const LoginPage = lazy(() =>
   import('@/features/auth/pages/LoginPage').then((m) => ({
     default: m.LoginPage,
@@ -25,31 +18,13 @@ const RegisterPage = lazy(() =>
     default: m.RegisterPage,
   })),
 );
-const BudgetsPage = lazy(() =>
-  import('@/features/budgets/pages/BudgetsPage').then((m) => ({
-    default: m.BudgetsPage,
-  })),
-);
-const CategoriesPage = lazy(() =>
-  import('@/features/categories/pages/CategoriesPage').then((m) => ({
-    default: m.CategoriesPage,
-  })),
-);
-const DashboardPage = lazy(() =>
-  import('@/features/dashboard/pages/DashboardPage').then((m) => ({
-    default: m.DashboardPage,
-  })),
-);
-const SettingsPage = lazy(() =>
-  import('@/features/settings/pages/SettingsPage').then((m) => ({
-    default: m.SettingsPage,
-  })),
-);
-const TransactionsPage = lazy(() =>
-  import('@/features/transactions/pages/TransactionsPage').then((m) => ({
-    default: m.TransactionsPage,
-  })),
-);
+const BudgetsPage = lazy(routeLoaders['/budgets']);
+const CategoriesPage = lazy(routeLoaders['/categories']);
+const DashboardPage = lazy(routeLoaders['/']);
+const SettingsPage = lazy(routeLoaders['/settings']);
+const TransactionsPage = lazy(routeLoaders['/transactions']);
+
+export { preloadDashboard, preloadRoute } from './routeLoaders';
 
 const routeFallback = (
   <div

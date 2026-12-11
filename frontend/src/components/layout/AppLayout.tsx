@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeftRight,
   HelpCircle,
@@ -17,6 +18,7 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react';
+import { prefetchRoute } from '@/app/routePrefetch';
 import { Button, ValenceLogo } from '@/components/ui';
 import { authApi } from '@/features/auth/api/authApi';
 import { cn } from '@/lib/cn';
@@ -64,11 +66,18 @@ function SidebarNavItem({
   onNavigate,
 }: SidebarNavItemProps) {
   const Icon = NAV_ICON_MAP[item.icon];
+  const queryClient = useQueryClient();
+  const handlePrefetch = useCallback(() => {
+    prefetchRoute(queryClient, item.to);
+  }, [queryClient, item.to]);
+
   return (
     <NavLink
       to={item.to}
       end={item.end}
       onClick={onNavigate}
+      onMouseEnter={handlePrefetch}
+      onFocus={handlePrefetch}
       className={({ isActive }) =>
         cn(
           'flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm transition-colors duration-180 cursor-pointer',
@@ -239,6 +248,7 @@ export function AppLayout() {
 
   const location = useLocation();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   const navItems = useMemo(() => getVisibleNavItems(user), [user]);
 
@@ -362,11 +372,12 @@ export function AppLayout() {
     } catch {
       // Best-effort server revocation; always clear local session.
     } finally {
+      queryClient.clear();
       logout();
       setLoggingOut(false);
       navigate('/login', { replace: true });
     }
-  }, [refreshToken, logout, navigate]);
+  }, [queryClient, refreshToken, logout, navigate]);
 
   const userDisplayName = user?.fullName?.trim() || user?.username || user?.email;
 

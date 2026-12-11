@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import {
@@ -11,23 +11,17 @@ import {
   Sun,
   User,
 } from 'lucide-react';
+import { preloadDashboard } from '@/app/routeLoaders';
 import { Button, Card, Input, ValenceLogo } from '@/components/ui';
 import { authApi } from '@/features/auth/api/authApi';
 import {
   extractApiErrorMessage,
-  getSafeRedirectPath,
   loginSchema,
   type LoginFormValues,
 } from '@/features/auth/schemas/authSchemas';
 import { useAuthStore } from '@/stores/authStore';
 import { useThemeStore } from '@/stores/themeStore';
 import { useToastStore } from '@/stores/toastStore';
-
-interface LocationState {
-  from?: {
-    pathname?: string;
-  };
-}
 
 export function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
@@ -42,10 +36,6 @@ export function LoginPage() {
   const toggleTheme = useThemeStore((state) => state.toggleTheme);
 
   const navigate = useNavigate();
-  const location = useLocation();
-  const redirectTo = getSafeRedirectPath(
-    (location.state as LocationState | null)?.from?.pathname,
-  );
 
   const {
     register,
@@ -62,7 +52,7 @@ export function LoginPage() {
   });
 
   if (isAuthenticated) {
-    return <Navigate to={redirectTo} replace />;
+    return <Navigate to="/" replace />;
   }
 
   const onSubmit = async (values: LoginFormValues) => {
@@ -74,11 +64,12 @@ export function LoginPage() {
       });
       setTokens(response.accessToken, response.refreshToken);
       setUser(response.user);
+      preloadDashboard();
       showToast({
         message: 'Signed in successfully.',
         variant: 'success',
       });
-      navigate(redirectTo, { replace: true });
+      navigate('/', { replace: true });
     } catch (error) {
       setServerError(
         extractApiErrorMessage(

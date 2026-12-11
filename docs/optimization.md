@@ -49,3 +49,42 @@ Tài liệu ghi nhận các đợt tối ưu hiệu năng của **Valence** kèm
 
 - *Reduced API cold-start latency by **~53% (502 ms → 234 ms)** and warm response time by **~62% (254 ms → 97 ms)** on Oracle Cloud ARM64 by implementing eager `DispatcherServlet` initialization, startup DB/JPA warm-up, Spring Boot exploded JAR layout, `JwtParser` caching, and PostgreSQL tuning.*
 - *Eliminated redundant per-request user lookups using **Caffeine** caching and `SecurityContextHolder` principal reuse, cutting `users` table queries on dashboard load by **~94% (16 → 0–1 queries)** alongside composite `@Index` optimization.*
+
+---
+
+## Pass 2 — Frontend Route & Query Prefetch (2026-12-11)
+
+- **Kiểm thử & Build (sau chỉnh sửa cuối):**
+  - `npm --prefix frontend run lint` (`eslint .`) — **0 errors, 0 warnings**
+  - `npm --prefix frontend test` (`node --experimental-strip-types --test "src/**/*.test.ts"`) — **112 tests run, 45 suites, 112 passed, 0 failed**
+  - `npm --prefix frontend run build` (`tsc -b && vite build`) — **passed** (`2257 modules transformed`, built in `5.63s`)
+
+### 2.1. Các hạng mục đã tối ưu
+
+- **Chia sẻ Route Loaders & Preload Chunk + API Data khi hover/focus Sidebar:**
+  - `frontend/src/app/routeLoaders.ts`: tách `routeLoaders` cho 7 route được bảo vệ (`/`, `/transactions`, `/accounts`, `/budgets`, `/categories`, `/settings`, `/admin`) cùng hàm `preloadRoute()` (có deduplication và tự xóa cache nếu import thất bại để cho phép retry) và `preloadDashboard()`.
+  - `frontend/src/app/router.tsx`: tái sử dụng `routeLoaders` cho `React.lazy(...)` và re-export `preloadRoute`, `preloadDashboard` (giữ `routeLoaders` tách riêng để tránh circular dependency với `AppLayout`).
+  - `frontend/src/app/routePrefetch.ts` & `frontend/src/components/layout/AppLayout.tsx` (`SidebarNavItem`): kích hoạt `preloadRoute` và `queryClient.prefetchQuery(...)` (tôn trọng `staleTime`) khi user `onMouseEnter` hoặc `onFocus` trên mục điều hướng:
+    - `/`: `['accounts']`, `['analytics', 'summary', 'MONTHLY']`, `['budgets', 'alerts']`
+    - `/transactions`: `['transactions', 'list', DEFAULT_TRANSACTION_QUERY_PARAMS]`, `['accounts']`, `['categories', 'tree']`, `['budgets']`
+    - `/accounts`: `['accounts']`
+    - `/budgets`: `['budgets']`, `['budgets', 'alerts']`, `['categories', 'EXPENSE', true]`
+    - `/categories`: `['categories', 'EXPENSE', true]`, `['categories', 'tree']`
+  - Ngoài ra, `AppLayout` gọi `queryClient.clear()` trong `handleLogout` để tránh giữ cache 5 phút giữa các phiên đăng nhập khác nhau.
+- **Preload Dashboard sau khi đăng nhập:**
+  - `frontend/src/features/auth/pages/LoginPage.tsx`: ngay sau khi `setTokens` và `setUser` thành công (trước `navigate('/', { replace: true })`), gọi `preloadDashboard()` để tải trước chunk `DashboardPage` (`27.91 kB` / gzip `7.15 kB`) và `charts-vendor` (`recharts`, `529.68 kB` / gzip `138.29 kB`).
+- **Tinh chỉnh `staleTime` cho dữ liệu ít thay đổi:**
+  - `frontend/src/app/queryClient.ts` & `frontend/src/app/providers.tsx`: giữ mặc định `staleTime: 60 * 1000` (1 phút) ở `defaultOptions.queries` và dùng `queryClient.setQueryDefaults(...)` đặt `staleTime: 5 * 60 * 1000` (5 phút) cho prefix `['accounts']` và `['categories']`. Các mutation hiện tại vẫn giữ nguyên `invalidateQueries({ queryKey: ['accounts'] })` / `['categories']` nên dữ liệu vẫn cập nhật tức thì sau khi thêm/sửa/xóa.
+
+### 2.2. Kích thước Production Chunks (`vite build`)
+
+| Chunk | Raw Size | Gzip Size |
+|---|---|---|
+| `DashboardPage` | `27.91 kB` | `7.15 kB` |
+| `TransactionsPage` | `38.42 kB` | `10.92 kB` |
+| `AccountsPage` | `26.22 kB` | `7.70 kB` |
+| `BudgetsPage` | `24.28 kB` | `7.07 kB` |
+| `CategoriesPage` | `19.66 kB` | `6.21 kB` |
+| `SettingsPage` | `24.96 kB` | `7.04 kB` |
+| `AdminPage` | `45.71 kB` | `11.02 kB` |
+| `charts-vendor` (`recharts`) | `529.68 kB` | `138.29 kB` |
