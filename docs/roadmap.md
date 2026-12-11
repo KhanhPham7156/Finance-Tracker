@@ -76,7 +76,7 @@ Single-source-of-truth roadmap for the monorepo (`backend/` Spring Boot 4.x + `f
 - [ ] Frontend `Dockerfile` (Nginx) + full-stack `docker-compose.yml`
 - [ ] Unit & integration tests expansion (Testcontainers for PostgreSQL)
 - [ ] Redis caching (dashboard summary, category tree) & distributed rate limiting / lock
-- [ ] Scheduled jobs (clean expired refresh tokens, periodic summaries)
+- [ ] Scheduled jobs (execute due recurring transactions, clean expired refresh tokens, periodic summaries)
 - [ ] Security hardening (CORS policy, secure headers, account lockout, audit logs)
 - [ ] Observability (Spring Actuator, Prometheus, Grafana) & CD pipeline
 
