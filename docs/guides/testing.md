@@ -20,12 +20,12 @@ cd backend && .\mvnw.cmd test    # Windows
 mvn -f backend/pom.xml test -Dtest=AuthControllerTest
 ```
 
-### Test Suite Structure (20 Test Files)
+### Test Suite Structure (22 Test Files)
 
 | Category | Test Classes | Notes |
 |---|---|---|
-| **Controller Tests (`@WebMvcTest`)** | `AuthControllerTest`, `UsersControllerTest`, `AccountsControllerTest`, `CategoriesControllerTest`, `TransactionsControllerTest`, `BudgetsControllerTest`, `AnalyticsControllerTest`, `AdminControllerTest`, `AdminCategoriesControllerTest` | Verify HTTP routing, Bean Validation (`400`), security/RBAC (`401`/`403`), and DTO serialization |
-| **Service Unit Tests (Mockito)** | `AuthServiceImplTest`, `UserServiceImplTest`, `AccountsServiceImplTest`, `CategoriesServiceImplTest`, `TransactionsServiceImplTest`, `BudgetsServiceImplTest`, `AnalyticsServiceImplTest`, `AdminServiceImplTest`, `AdminCategoriesServiceImplTest` | Verify business rules, ownership checks, edge cases, and exceptions |
+| **Controller Tests (`@WebMvcTest`)** | `AuthControllerTest`, `UsersControllerTest`, `AccountsControllerTest`, `CategoriesControllerTest`, `TransactionsControllerTest`, `RecurringTransactionsControllerTest`, `BudgetsControllerTest`, `AnalyticsControllerTest`, `AdminControllerTest`, `AdminCategoriesControllerTest` | Verify HTTP routing, Bean Validation (`400`), security/RBAC (`401`/`403`), and DTO serialization |
+| **Service Unit Tests (Mockito)** | `AuthServiceImplTest`, `UserServiceImplTest`, `AccountsServiceImplTest`, `CategoriesServiceImplTest`, `TransactionsServiceImplTest`, `RecurringTransactionsServiceImplTest`, `BudgetsServiceImplTest`, `AnalyticsServiceImplTest`, `AdminServiceImplTest`, `AdminCategoriesServiceImplTest` | Verify business rules, ownership checks, edge cases, and exceptions |
 | **Domain Event Integration Test** | `AccountBalanceIntegrationTest` | Uses `@SpringJUnitConfig` wiring `TransactionsServiceImpl`, `AccountBalanceEventListener`, and `AccountsServiceImpl` with mocked repositories to verify balance recalculation on transaction updates/deletes |
 | **Application Context Test** | `FinanceManagerApplicationTests` | `contextLoads()` is marked `@Disabled("Requires live PostgreSQL database instance")` so the suite runs without a live database |
 

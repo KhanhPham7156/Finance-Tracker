@@ -11,9 +11,9 @@ All schema details below are derived directly from the JPA entities in `backend/
 - **Naming:** Plural `snake_case` table names; `snake_case` column names.
 - **Primary Keys:** `BIGINT` with `GenerationType.IDENTITY`.
 - **Timestamps:** Every table includes `created_at` (`updatable = false`) and `updated_at` (`@CreationTimestamp` / `@UpdateTimestamp`, non-null `LocalDateTime`).
-- **Soft Delete:** `users`, `accounts`, `categories`, `transactions`, `budgets`, and `receipts` have a nullable `deleted_at` column. Active queries filter by `deleted_at IS NULL` in repositories. `refresh_tokens` does not use `deleted_at` (uses `is_revoked` and physical deletion on rotation/expiry).
+- **Soft Delete:** `users`, `accounts`, `categories`, `transactions`, `recurring_transactions`, `budgets`, and `receipts` have a nullable `deleted_at` column. Active queries filter by `deleted_at IS NULL` in repositories. `refresh_tokens` does not use `deleted_at` (uses `is_revoked` and physical deletion on rotation/expiry).
 - **Monetary Columns:** Mapped to `BigDecimal` in Java:
-  - `accounts.initial_balance`, `accounts.current_balance`, `transactions.amount`, `budgets.limit_amount`: `NUMERIC(18, 2)` (`precision = 18, scale = 2`).
+  - `accounts.initial_balance`, `accounts.current_balance`, `transactions.amount`, `recurring_transactions.amount`, `budgets.limit_amount`: `NUMERIC(18, 2)` (`precision = 18, scale = 2`).
   - `receipts.ocr_amount`: `NUMERIC(19, 4)` (`precision = 19, scale = 4`).
 - **JPA Cascade Behavior:** All `@ManyToOne` associations use `fetch = FetchType.LAZY` with **no** JPA `cascade` attributes. Cascading soft-deletes (such as soft-deleting child categories when a parent category is deleted) are performed explicitly in the service layer.
 
@@ -27,11 +27,14 @@ erDiagram
     users ||--o{ accounts : "owns"
     users ||--o{ categories : "owns custom (nullable for defaults)"
     users ||--o{ transactions : "owns"
+    users ||--o{ recurring_transactions : "owns"
     users ||--o{ budgets : "owns"
     users ||--o{ receipts : "owns"
     categories ||--o{ categories : "parent_category_id"
     accounts ||--o{ transactions : "contains"
+    accounts ||--o{ recurring_transactions : "schedules"
     categories ||--o{ transactions : "categorizes"
+    categories ||--o{ recurring_transactions : "categorizes"
     categories ||--o{ budgets : "limits (nullable)"
     receipts ||--o{ transactions : "attached to (nullable)"
 
@@ -88,6 +91,22 @@ erDiagram
         numeric amount
         varchar currency_code
         date transaction_date
+        timestamp deleted_at
+    }
+
+    recurring_transactions {
+        bigint id PK
+        bigint user_id FK
+        bigint account_id FK
+        bigint category_id FK
+        numeric amount
+        varchar currency_code
+        varchar frequency
+        date start_date
+        date end_date
+        date next_execution_date
+        date last_executed_date
+        boolean is_active
         timestamp deleted_at
     }
 
@@ -159,11 +178,15 @@ erDiagram
 - **FKs:** `user_id` → `users.id` (`nullable = false`), `account_id` → `accounts.id` (`nullable = false`), `category_id` → `categories.id` (`nullable = false`), `receipt_id` → `receipts.id` (**nullable**).
 - **Columns:** `amount` (`NUMERIC(18, 2)`, `nullable = false`), `currency_code` (`VARCHAR(3)`, `nullable = false`, default `"VND"`), `merchant` (`VARCHAR(255)`), `location` (`VARCHAR(255)`), `description` (`TEXT`), `transaction_date` (`DATE`, `nullable = false`), `deleted_at`.
 
-### 6. `budgets` (`Budgets.java`)
+### 6. `recurring_transactions` (`RecurringTransactions.java`)
+- **FKs:** `user_id` → `users.id` (`nullable = false`), `account_id` → `accounts.id` (`nullable = false`), `category_id` → `categories.id` (`nullable = false`).
+- **Columns:** `amount` (`NUMERIC(18, 2)`, `nullable = false`), `currency_code` (`VARCHAR(3)`, `nullable = false`, default `"VND"`), `merchant` (`VARCHAR(255)`), `location` (`VARCHAR(255)`), `description` (`TEXT`), `frequency` (`RecurringFrequency`: `WEEKLY`, `MONTHLY`, `VARCHAR(20)`, `nullable = false`), `start_date` (`DATE`, `nullable = false`), `end_date` (`DATE`), `next_execution_date` (`DATE`, `nullable = false`), `last_executed_date` (`DATE`), `is_active` (`BOOLEAN`, `nullable = false`, default `true`), `deleted_at`.
+
+### 7. `budgets` (`Budgets.java`)
 - **FKs:** `user_id` → `users.id` (`nullable = false`), `category_id` → `categories.id` (**nullable** — supports overall or category-scoped budgets).
 - **Columns:** `name` (`VARCHAR(100)`, `nullable = false`), `limit_amount` (`NUMERIC(18, 2)`, `nullable = false`), `currency_code` (`VARCHAR(3)`, `nullable = false`, default `"VND"`), `period` (`BudgetPeriod`: `DAILY`, `WEEKLY`, `MONTHLY`, `YEARLY`, `VARCHAR(10)`, `nullable = false`), `start_date` (`DATE`, `nullable = false`), `end_date` (`DATE`, `nullable = false`), `is_active` (`BOOLEAN`, `nullable = false`, default `true`), `deleted_at`.
 
-### 7. `receipts` (`Receipts.java`) — *Schema Present, Workflow Not Implemented*
+### 8. `receipts` (`Receipts.java`) — *Schema Present, Workflow Not Implemented*
 - **FK:** `user_id` → `users.id` (`nullable = false`).
 - **Columns:** `file_name` (`VARCHAR(255)`, `nullable = false`), `storage_key` (`VARCHAR(500)`, `nullable = false`), `mime_type` (`VARCHAR(100)`), `file_size` (`BIGINT`), `ocr_status` (`OCRStatus`: `PENDING`, `PROCESSING`, `DONE`, `FAILED`, `VARCHAR(20)`, `nullable = false`, default `PENDING`), `ocr_raw_text` (`TEXT`), `ocr_amount` (`NUMERIC(19, 4)`), `ocr_date` (`DATE`), `ocr_merchant` (`VARCHAR(255)`), `deleted_at`.
 - **Implementation Status:** `Receipts` entity, `OCRStatus` enum, `ReceiptsRepository`, and `transactions.receipt_id` exist in the codebase, **but** no `ReceiptsService`, `ReceiptsController`, file storage integration (S3/MinIO), or OCR pipeline is implemented.
